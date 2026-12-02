@@ -1196,12 +1196,13 @@ function rulesSync() {
   if (el.dataset.i === String(r.i)) return; el.dataset.i = r.i;
   el.innerHTML = `<div class="rb"><div class="rk">House rules / ${r.i + 1} of ${r.n} / ${esc(r.k)}</div><h1>${esc(r.h)}</h1><ol>${r.l.map(x => `<li>${esc(x)}</li>`).join('')}</ol><div class="rd">${Array.from({length: r.n}, (_, i) => `<i class="${i <= r.i ? 'on' : ''}"></i>`).join('')}</div></div>`;
 }
+// The class is 'vw', not 'win': .win is the winner scene and is absolutely positioned.
 function voteSync() {
   const el = document.getElementById('vote'), v = S.phase === 'round' ? S.vote : null; el.classList.toggle('on', !!v); if (!v) return;
   const tot = v.c[0] + v.c[1], foot = v.open ? 'Vote on your phone now' : v.w === null ? 'Voting opens after both pitches' : v.w < 0 ? 'Tie. The host decides.' : esc(v.n[v.w]) + ' is hired';
   if (!el.firstChild) el.innerHTML = '<div class="vk">Pitch-off / live vote</div><div class="vq"></div><div class="vr">' + [0, 1].map(i => `<div class="c${i}"><div class="vn"><span></span><b>0</b></div><div class="vb"><i></i></div></div>`).join('') + '</div><div class="vf"></div>';
   el.querySelector('.vq').textContent = v.q; el.querySelector('.vf').innerHTML = foot;
-  [0, 1].forEach(i => { const c = el.querySelector('.c' + i); c.querySelector('.vn span').textContent = v.n[i]; c.querySelector('.vn b').textContent = v.c[i]; c.querySelector('.vb i').style.width = (tot ? Math.round(v.c[i] / tot * 100) : 0) + '%'; c.classList.toggle('vw', v.w === i);   // not 'win': .win is the winner scene and is absolutely positioned });
+  [0, 1].forEach(i => { const c = el.querySelector('.c' + i); c.querySelector('.vn span').textContent = v.n[i]; c.querySelector('.vn b').textContent = v.c[i]; c.querySelector('.vb i').style.width = (tot ? Math.round(v.c[i] / tot * 100) : 0) + '%'; c.classList.toggle('vw', v.w === i); });
 }
 
 // ---------- link to the host page ----------
