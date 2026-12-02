@@ -15,6 +15,11 @@
   },
   "redirects": [
     {
+      "source": "/building",
+      "destination": "/building/",
+      "permanent": false
+    },
+    {
       "source": "/snowman",
       "destination": "/snowman/",
       "permanent": false

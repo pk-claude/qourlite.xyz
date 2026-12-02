@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Guess the Building</title>
+<meta name="theme-color" content="#141618">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#141618;color:#EDEEEA;font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;font-size:16px;line-height:1.45;min-height:100dvh}
+  .top{display:flex;justify-content:space-between;background:#F96302;color:#1A0D02;padding:6px 14px;font-weight:600;font-size:11px;letter-spacing:.14em}
+  .wrap{max-width:480px;margin:0 auto;padding:18px 16px 40px}
+  h1{font-family:"Saira Stencil One","Arial Black",Impact,sans-serif;font-weight:400;font-size:38px;line-height:.95;margin:6px 0 18px;text-transform:uppercase;color:#F96302}
+  .card{background:#1E2124;border:1px solid #2E3338;border-radius:14px;padding:18px;margin-bottom:14px}
+  .lab{font-size:11px;letter-spacing:.18em;color:#A6ADB5;text-transform:uppercase;margin-bottom:8px}
+  .big{font-family:"Saira Stencil One","Arial Black",Impact,sans-serif;font-size:30px;text-transform:uppercase;line-height:1;margin:0 0 12px}
+  input{width:100%;font:inherit;font-size:20px;padding:14px;border-radius:10px;border:2px solid #3A4046;background:#0E1012;color:#EDEEEA;outline:none}
+  input:focus{border-color:#F96302}
+  button{width:100%;font:inherit;font-weight:600;font-size:18px;letter-spacing:.08em;text-transform:uppercase;padding:14px;margin-top:10px;border:0;border-radius:10px;background:#F96302;color:#1A0D02;cursor:pointer}
+  button:disabled{opacity:.45}
+  .ghost{background:transparent;color:#A6ADB5;border:1px solid #3A4046;font-size:12px;padding:8px;width:auto}
+  .lock{margin-top:12px;padding:12px;border-radius:10px;background:#20301A;color:#D6F04B;font-weight:600}
+  .muted{color:#A6ADB5;font-size:14px}
+  .score{display:flex;gap:10px}
+  .score div{flex:1;text-align:center;border-radius:12px;padding:12px 6px;background:#0E1012}
+  .score b{display:block;font-family:"Saira Stencil One","Arial Black",sans-serif;font-size:36px;font-weight:400;line-height:1}
+  .c b{color:#D6F04B}.w b{color:#FF6B5C}.k b{color:#EDEEEA}
+  .hist{list-style:none;padding:0;margin:12px 0 0}
+  .hist li{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid #2E3338;font-size:14px}
+  .ok{color:#D6F04B}.no{color:#FF6B5C}
+  .reveal{margin-top:12px;padding:12px;border-radius:10px;background:#0E1012}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#D6F04B;margin-right:6px}
+  .off .dot{background:#FF6B5C}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div class="top"><span>QOURLITE.XYZ</span><span id="conn" class="off"><span class="dot"></span><span id="connT">CONNECTING</span></span></div>
+<div class="wrap">
+  <h1>Guess the<br>Building</h1>
+
+  <div class="card" id="joinCard" hidden>
+    <div class="lab">Step 1</div>
+    <div class="big">Your name</div>
+    <input id="name" maxlength="24" autocomplete="name" placeholder="First and last name">
+    <button id="joinBtn">Join</button>
+  </div>
+
+  <div id="game" hidden>
+    <div class="card" id="roundCard">
+      <div class="lab" id="rLab">Waiting</div>
+      <div class="big" id="rTitle">Waiting for the host</div>
+      <div id="answerBox" hidden>
+        <input id="ans" maxlength="60" placeholder="Your guess" autocomplete="off">
+        <button id="sendBtn">Submit answer</button>
+        <div class="lock" id="locked" hidden></div>
+        <div class="muted" id="canChange" hidden style="margin-top:8px">You can change it until the host closes answers.</div>
+      </div>
+      <div id="closedBox" hidden>
+        <div class="muted" id="closedMsg">Answers are closed.</div>
+        <div class="reveal" id="reveal" hidden></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="lab">Your score, <span id="meName"></span></div>
+      <div class="score">
+        <div class="c"><b id="sc">0</b>correct</div>
+        <div class="w"><b id="sw">0</b>wrong</div>
+        <div class="k"><b id="sr">-</b>rank</div>
+      </div>
+      <ul class="hist" id="hist"></ul>
+    </div>
+    <button class="ghost" id="rename">Change my name</button>
+  </div>
+
+  <div class="card" id="waitCard">
+    <div class="big">Hang tight</div>
+    <div class="muted">Waiting for the host to start the game.</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var ROOM = 'gtb-main', API = '/api/relay';
+  var $ = function (id) { return document.getElementById(id); };
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+  function rid() { return Math.random().toString(36).slice(2, 12); }
+  var pid = ls('gtb_pid'); if (!pid || !/^[a-z0-9]{4,20}$/.test(pid)) { pid = 'p' + rid(); ls('gtb_pid', pid); }
+  var name = ls('gtb_name') || '';
+  var S = null, joinedGid = null, sent = {}; // sent[gid:round] = answer text
+  try { sent = JSON.parse(ls('gtb_sent') || '{}') || {}; } catch (e) { sent = {}; }
+
+  function post(msg) {
+    msg.id = rid();
+    return fetch(API + '?room=' + ROOM + '&k=up', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(msg) })
+      .then(function (r) { if (!r.ok) throw new Error('relay ' + r.status); return r; });
+  }
+  function setConn(ok) { $('conn').className = ok ? '' : 'off'; $('connT').textContent = ok ? 'LIVE' : 'RECONNECTING'; }
+
+  function join() {
+    if (!S || !name) return;
+    post({ sid: S.gid, p: pid, k: 'j', n: name }).then(function () { joinedGid = S.gid; }).catch(function () {});
+  }
+
+  function render() {
+    var haveName = !!name;
+    $('waitCard').hidden = !!S;
+    $('joinCard').hidden = !S || haveName;
+    $('game').hidden = !S || !haveName;
+    if (!S || !haveName) return;
+    $('meName').textContent = name;
+    var r = S.r, rd = S.rd || [], cur = rd[r - 1];
+    var key = S.gid + ':' + r;
+    if (!r) {
+      $('rLab').textContent = 'You are in';
+      $('rTitle').textContent = 'Waiting for round 1';
+      $('answerBox').hidden = true; $('closedBox').hidden = true;
+    } else {
+      $('rLab').textContent = 'Round ' + r + ' of ' + rd.length;
+      $('rTitle').textContent = cur ? cur.q : 'Round ' + r;
+      $('answerBox').hidden = !S.open; $('closedBox').hidden = S.open;
+      var mine = sent[key];
+      $('locked').hidden = !mine; $('canChange').hidden = !mine;
+      if (mine) $('locked').textContent = 'Locked in: ' + mine;
+      $('sendBtn').textContent = mine ? 'Change answer' : 'Submit answer';
+      if (!S.open) {
+        $('closedMsg').textContent = mine ? 'Answers closed. You said: ' + mine : 'Answers closed. You did not answer this one.';
+        var rv = cur && cur.a;
+        $('reveal').hidden = !rv;
+        if (rv) {
+          var me = S.ps && S.ps[pid], m = me ? (me[3] || '').charAt(r - 1) : '';
+          $('reveal').innerHTML = 'Answer: <b>' + esc(rv) + '</b><br>' + (m === 'c' ? '<span class="ok">You got it.</span>' : m === 'w' ? '<span class="no">Not this time.</span>' : '');
+        }
+      }
+    }
+    // score
+    var me2 = S.ps && S.ps[pid];
+    $('sc').textContent = me2 ? me2[1] : 0; $('sw').textContent = me2 ? me2[2] : 0;
+    var rank = '-';
+    if (me2 && S.ps) {
+      var better = 0; Object.keys(S.ps).forEach(function (k) { var o = S.ps[k]; if (o[1] > me2[1] || (o[1] === me2[1] && o[2] < me2[2])) better++; });
+      rank = (better + 1) + '/' + Object.keys(S.ps).length;
+    }
+    $('sr').textContent = rank;
+    var h = '';
+    if (me2) for (var i = 0; i < rd.length; i++) {
+      var mk = (me2[3] || '').charAt(i); if (mk !== 'c' && mk !== 'w') continue;
+      h += '<li><span>' + esc(rd[i].q) + '</span><span class="' + (mk === 'c' ? 'ok">Correct' : 'no">Wrong') + '</span></li>';
+    }
+    $('hist').innerHTML = h;
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function poll() {
+    fetch(API + '?room=' + ROOM + '&k=state', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+      setConn(true);
+      var s = j.msgs && j.msgs[0] ? JSON.parse(j.msgs[0]) : null;
+      if (s && s.gid) {
+        var typing = document.activeElement === $('ans');
+        S = s;
+        if (name && joinedGid !== S.gid) join();
+        if (!typing || !S.open) render();
+        else { $('rTitle').textContent = (S.rd[S.r - 1] || {}).q || ''; }
+      }
+    }).catch(function () { setConn(false); }).then(function () { setTimeout(poll, 2000); });
+  }
+
+  $('joinBtn').onclick = function () {
+    var n = $('name').value.trim().replace(/\s+/g, ' ');
+    if (n.length < 2) { $('name').focus(); return; }
+    name = n; ls('gtb_name', name); joinedGid = null; join(); render();
+  };
+  $('name').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('joinBtn').click(); });
+  $('sendBtn').onclick = function () {
+    var a = $('ans').value.trim();
+    if (!a || !S || !S.open) return;
+    var r = S.r, key = S.gid + ':' + r, btn = $('sendBtn');
+    btn.disabled = true; btn.textContent = 'Sending...';
+    post({ sid: S.gid, p: pid, k: 'a' + r, n: name, r: r, a: a }).then(function () {
+      sent[key] = a; ls('gtb_sent', JSON.stringify(sent)); $('ans').value = ''; $('ans').blur();
+    }).catch(function () { alert('Could not send. Check your connection and try again.'); })
+      .then(function () { btn.disabled = false; render(); });
+  };
+  $('ans').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('sendBtn').click(); });
+  $('rename').onclick = function () { $('name').value = name; name = ''; render(); $('name').focus(); };
+
+  poll();
+})();
+</script>
+</body>
+</html>
