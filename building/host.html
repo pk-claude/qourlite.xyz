@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guess the Building - Host</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="/replyall/vendor/qrcode-generator-1.4.4.js"></script>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#141618;color:#EDEEEA;font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;font-size:15px;line-height:1.4;min-height:100vh}
+  .top{display:flex;justify-content:space-between;align-items:center;background:#F96302;color:#1A0D02;padding:6px 18px;font-weight:600;font-size:12px;letter-spacing:.14em}
+  .stencil{font-family:"Saira Stencil One","Arial Black",Impact,sans-serif;font-weight:400;text-transform:uppercase}
+  h1{font-size:40px;line-height:.95;margin:0;color:#F96302}
+  .wrap{max-width:1280px;margin:0 auto;padding:18px}
+  .head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:16px;flex-wrap:wrap}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media (max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{background:#1E2124;border:1px solid #2E3338;border-radius:14px;padding:18px}
+  .lab{font-size:11px;letter-spacing:.18em;color:#A6ADB5;text-transform:uppercase;margin-bottom:8px}
+  button{font:inherit;font-weight:600;font-size:13px;letter-spacing:.06em;text-transform:uppercase;padding:10px 14px;border:0;border-radius:9px;background:#F96302;color:#1A0D02;cursor:pointer}
+  button.sec{background:#2E3338;color:#EDEEEA}
+  button.sel{background:#EDEEEA;color:#1A0D02}
+  button.small{padding:6px 10px;font-size:11px}
+  input{font:inherit;padding:9px 10px;border-radius:8px;border:1px solid #3A4046;background:#0E1012;color:#EDEEEA;width:100%}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .tabs button{min-width:46px}
+  .tabs .live{box-shadow:0 0 0 2px #D6F04B inset}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:8px 6px;border-top:1px solid #2E3338;vertical-align:middle}
+  th{font-size:11px;letter-spacing:.14em;color:#A6ADB5;text-transform:uppercase;border-top:0}
+  td.n{text-align:right;font-weight:600}
+  .ok{color:#D6F04B}.no{color:#FF6B5C}.muted{color:#A6ADB5}
+  .mk button{padding:6px 10px;font-size:11px;background:#2E3338;color:#EDEEEA}
+  .mk button.on-c{background:#D6F04B;color:#1A0D02}
+  .mk button.on-w{background:#FF6B5C;color:#1A0D02}
+  .tag{font-size:10px;letter-spacing:.1em;color:#F2D35B;margin-left:6px;text-transform:uppercase}
+  .status{font-size:13px;margin:10px 0}
+  .pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:600;letter-spacing:.1em}
+  .pill.open{background:#D6F04B;color:#1A0D02}.pill.shut{background:#2E3338;color:#A6ADB5}
+  .join{display:flex;gap:14px;align-items:center}
+  .join .url{font-size:22px;font-weight:600;color:#EDEEEA}
+  #qr{background:#fff;padding:6px;border-radius:8px;line-height:0}
+  #qr img{width:96px;height:96px}
+  /* big screen */
+  body.big .ctl{display:none}
+  body.big .grid{grid-template-columns:1fr}
+  body.big #board td,body.big #board th{font-size:26px;padding:12px 10px}
+  body.big #board th{font-size:16px}
+  body.big #qr img{width:180px;height:180px}
+  body.big .join .url{font-size:40px}
+  body.big h1{font-size:64px}
+  #gate{max-width:380px;margin:12vh auto;padding:18px}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div class="top"><span>QOURLITE.XYZ / HOST</span><span id="conn">CONNECTING</span></div>
+
+<div id="gate" class="card">
+  <div class="lab">Host only</div>
+  <h1 class="stencil" style="font-size:30px;margin-bottom:14px">Guess the Building</h1>
+  <input id="key" type="password" placeholder="Host key" autocomplete="off">
+  <div style="margin-top:10px"><button id="keyBtn">Open host screen</button></div>
+  <div class="muted" id="keyErr" style="margin-top:10px" hidden>Wrong key.</div>
+</div>
+
+<div class="wrap" id="app" hidden>
+  <div class="head">
+    <h1 class="stencil">Guess the Building</h1>
+    <div class="join">
+      <div><div class="lab">Join on your phone</div><div class="url">qourlite.xyz/building</div></div>
+      <div id="qr"></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card ctl">
+      <div class="lab">Rounds</div>
+      <div class="row tabs" id="tabs"></div>
+      <div class="status" id="status"></div>
+      <div class="row" id="rbtns"></div>
+
+      <div style="margin-top:14px" class="row">
+        <div style="flex:1;min-width:200px"><div class="lab">Correct answer (shown to phones after close)</div><input id="ansIn"></div>
+        <div style="flex:1;min-width:200px"><div class="lab">Also accept (comma separated)</div><input id="accIn"></div>
+      </div>
+      <div class="muted" id="hint" style="font-size:12px;margin-top:6px"></div>
+
+      <div class="lab" style="margin-top:16px">Answers <span id="cnt"></span></div>
+      <table id="answers"><tbody></tbody></table>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div class="lab" style="margin:0">Leaderboard</div>
+        <div class="row">
+          <button class="sec small" id="bigBtn">Big screen</button>
+          <button class="sec small ctl" id="csvBtn">Download CSV</button>
+        </div>
+      </div>
+      <table id="board"><thead><tr><th>#</th><th>Name</th><th style="text-align:right">Correct</th><th style="text-align:right">Wrong</th></tr></thead><tbody></tbody></table>
+      <div class="row ctl" style="margin-top:18px;justify-content:space-between">
+        <button class="sec small" id="addBtn">Add a round</button>
+        <button class="sec small" id="newBtn">New game (clears scores)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var ROOM = 'gtb-main', API = '/api/relay', HASH = '24e54f73a6615971a9ee1d46d1448a4c4d019957d77ef71f8c0008d86d23391a';
+  var PACK = 'OhdOGUNURjEUBQAMCAADU1BOQEoJTF5RJSovSk1MBVFbTjgaDhdGX0MNDwtDVD9RFR4DEUMzGV8aTh1KW0wmBggACAEPCURBQ0BOAENURjUlL05EQw9GSUMtGAQAABASQUQ/HA4AARATCR8cSExIUQAPD0pbNUYSFQANBhUPRl9DHxgHDwsHAQQfGEpNTAUHDU4xFU0VRgJDVk4qFAcIFwgCC0hSTEhRCU5WSjIqJ1FNTg1KW0woEhUEHgcRTEhRAA8PSls1Rh8AGAQaDh5GLhxAF0oQTF5RIxkFBAUHChRBWE5EQwZGSUM+KCtDQkYSQ1ZOIA4bFwcOAk5EQw8HEENWN0oJAREAFQMCSjwTOQ==';
+  var $ = function (id) { return document.getElementById(id); };
+  function rid() { return Math.random().toString(36).slice(2, 12); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function store(v) { try { if (v) localStorage.setItem('gtb_host', JSON.stringify(v)); else return JSON.parse(localStorage.getItem('gtb_host') || 'null'); } catch (e) { return null; } }
+
+  var KEY = '', G = null, sel = 1, dirty = true;
+
+  function unpack(key) {
+    var b = atob(PACK), o = '';
+    for (var i = 0; i < b.length; i++) o += String.fromCharCode(b.charCodeAt(i) ^ key.charCodeAt(i % key.length));
+    return JSON.parse(o);
+  }
+  function fresh() {
+    var rd = unpack(KEY).map(function (x) { return { q: x.q, h: x.h, a: x.a, acc: x.acc.join(', ') }; });
+    return { gid: 'g' + Date.now().toString(36), r: 0, open: false, rd: rd, ps: {}, ans: {}, mk: {}, man: {}, fz: {} };
+  }
+
+  // ---------- matching ----------
+  function norm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function lev(a, b) {
+    var m = a.length, n = b.length, d = [], i, j;
+    for (i = 0; i <= m; i++) { d[i] = [i]; }
+    for (j = 1; j <= n; j++) d[0][j] = j;
+    for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return d[m][n];
+  }
+  function terms(rd) { return (norm(rd.a) + ',' + rd.acc).split(',').map(norm).filter(function (t) { return t.length >= 2; }); }
+  // returns 'c' exact, 'f' fuzzy (counts correct, flagged for review), 'w'
+  function judge(ans, rd) {
+    var a = norm(ans), words = a.split(' '), ts = terms(rd), i, t;
+    if (!a) return 'w';
+    for (i = 0; i < ts.length; i++) { t = ts[i]; if ((' ' + a + ' ').indexOf(' ' + t + ' ') >= 0) return 'c'; }
+    for (i = 0; i < ts.length; i++) {
+      t = ts[i].replace(/ /g, ''); if (t.length < 4) continue;
+      var lim = t.length >= 6 ? 2 : 1;
+      if (lev(a.replace(/ /g, ''), t) <= lim) return 'f';
+      for (var k = 0; k < words.length; k++) if (words[k].length >= 4 && lev(words[k], t) <= lim) return 'f';
+    }
+    return 'w';
+  }
+  function autoMark(r) {
+    var A = G.ans[r] || {}, rd = G.rd[r - 1]; if (!rd) return;
+    G.mk[r] = G.mk[r] || {}; G.man[r] = G.man[r] || {}; G.fz[r] = G.fz[r] || {};
+    Object.keys(A).forEach(function (p) {
+      if (G.man[r][p]) return;
+      var j = judge(A[p], rd);
+      G.mk[r][p] = j === 'w' ? 'w' : 'c'; G.fz[r][p] = j === 'f';
+    });
+  }
+
+  // ---------- scores ----------
+  function scores(publicOnly) {
+    var out = {};
+    Object.keys(G.ps).forEach(function (p) {
+      var c = 0, w = 0, s = '';
+      for (var r = 1; r <= G.rd.length; r++) {
+        var hide = publicOnly && G.open && r === G.r;
+        var m = hide ? '' : ((G.mk[r] || {})[p] || '');
+        if (m === 'c') c++; if (m === 'w') w++;
+        s += m || '.';
+      }
+      out[p] = [G.ps[p].n, c, w, s];
+    });
+    return out;
+  }
+  function ranked(sc) {
+    return Object.keys(sc).map(function (p) { return sc[p]; })
+      .sort(function (a, b) { return b[1] - a[1] || a[2] - b[2] || a[0].localeCompare(b[0]); });
+  }
+
+  // ---------- relay ----------
+  var lastPub = 0;
+  function publish() {
+    var st = {
+      id: rid(), gid: G.gid, r: G.r, open: G.open,
+      rd: G.rd.map(function (x, i) { var shown = (i + 1 < G.r) || (i + 1 === G.r && !G.open); return { q: x.q, a: shown ? x.a : '' }; }),
+      ps: scores(true)
+    };
+    var body = JSON.stringify(st);
+    if (body.length > 5800) { Object.keys(st.ps).forEach(function (p) { st.ps[p][0] = st.ps[p][0].slice(0, 12); }); body = JSON.stringify(st); }
+    lastPub = Date.now();
+    return fetch(API + '?room=' + ROOM + '&k=state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
+      .then(function (r) { $('conn').textContent = r.ok ? 'LIVE' : 'RELAY ERROR ' + r.status; })
+      .catch(function () { $('conn').textContent = 'OFFLINE - RETRYING'; dirty = true; });
+  }
+  function save() { store(G); dirty = true; render(); }
+
+  function pollUp() {
+    fetch(API + '?room=' + ROOM + '&k=up&sid=' + G.gid, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+      var changed = false;
+      (j.msgs || []).forEach(function (raw) {
+        var m; try { m = JSON.parse(raw); } catch (e) { return; }
+        if (!m.p || !m.n) return;
+        var n = String(m.n).slice(0, 24);
+        if (!G.ps[m.p] || G.ps[m.p].n !== n) { G.ps[m.p] = { n: n }; changed = true; }
+        if (m.k && m.k.charAt(0) === 'a' && G.open && +m.r === G.r) {
+          G.ans[G.r] = G.ans[G.r] || {};
+          var a = String(m.a || '').slice(0, 60);
+          if (G.ans[G.r][m.p] !== a) { G.ans[G.r][m.p] = a; if (G.man[G.r]) delete G.man[G.r][m.p]; changed = true; }
+        }
+      });
+      if (changed) { if (G.r) autoMark(G.r); save(); }
+    }).catch(function () {}).then(function () { setTimeout(pollUp, 2000); });
+  }
+  function tick() {
+    if (dirty || Date.now() - lastPub > 15000) { dirty = false; publish(); }
+    setTimeout(tick, 700);
+  }
+
+  // ---------- UI ----------
+  function render() {
+    var t = '';
+    for (var i = 1; i <= G.rd.length; i++) t += '<button class="' + (i === sel ? 'sel' : 'sec') + (G.open && G.r === i ? ' live' : '') + '" data-r="' + i + '">' + i + '</button>';
+    $('tabs').innerHTML = t;
+    var rd = G.rd[sel - 1], isLive = G.open && G.r === sel;
+    $('status').innerHTML = '<b>Round ' + sel + '</b> <span class="muted">(' + esc(rd.h || '') + ' -- phones see "' + esc(rd.q) + '")</span> ' +
+      (isLive ? '<span class="pill open">ANSWERS OPEN</span>' : '<span class="pill shut">' + (G.ans[sel] ? 'CLOSED' : 'NOT STARTED') + '</span>');
+    $('rbtns').innerHTML = isLive ? '<button id="closeBtn">Close answers and reveal</button>'
+      : '<button id="openBtn">' + (G.ans[sel] ? 'Reopen answers' : 'Open answers for round ' + sel) + '</button>' +
+        (sel < G.rd.length ? ' <button class="sec" id="nextBtn">Next round &rarr;</button>' : '');
+    if (document.activeElement !== $('ansIn')) $('ansIn').value = rd.a;
+    if (document.activeElement !== $('accIn')) $('accIn').value = rd.acc;
+    $('hint').textContent = 'Auto-marking accepts any answer containing: ' + terms(rd).join(' / ') + '. Close spellings are counted and flagged "check".';
+
+    var A = G.ans[sel] || {}, M = G.mk[sel] || {}, F = G.fz[sel] || {}, rows = '', ps = Object.keys(A);
+    ps.sort(function (a, b) { return (G.ps[a] ? G.ps[a].n : '').localeCompare(G.ps[b] ? G.ps[b].n : ''); });
+    ps.forEach(function (p) {
+      var m = M[p];
+      rows += '<tr><td>' + esc(G.ps[p] ? G.ps[p].n : p) + '</td><td>' + esc(A[p]) + (F[p] && m === 'c' && !(G.man[sel] || {})[p] ? '<span class="tag">check</span>' : '') + '</td>' +
+        '<td class="mk" style="text-align:right;white-space:nowrap"><button data-p="' + p + '" data-m="c" class="' + (m === 'c' ? 'on-c' : '') + '">Right</button> ' +
+        '<button data-p="' + p + '" data-m="w" class="' + (m === 'w' ? 'on-w' : '') + '">Wrong</button></td></tr>';
+    });
+    $('answers').tBodies[0].innerHTML = rows || '<tr><td class="muted">No answers yet.</td></tr>';
+    var nc = 0, nw = 0; ps.forEach(function (p) { if (M[p] === 'c') nc++; else if (M[p] === 'w') nw++; });
+    $('cnt').textContent = '-- ' + ps.length + ' of ' + Object.keys(G.ps).length + ' players' + (ps.length ? ' (' + nc + ' right, ' + nw + ' wrong)' : '');
+
+    var list = ranked(scores(false)), b = '', prev = null, rank = 0;
+    list.forEach(function (x, i) {
+      if (!prev || prev[1] !== x[1] || prev[2] !== x[2]) rank = i + 1; prev = x;
+      b += '<tr><td>' + rank + '</td><td>' + esc(x[0]) + '</td><td class="n ok">' + x[1] + '</td><td class="n no">' + x[2] + '</td></tr>';
+    });
+    $('board').tBodies[0].innerHTML = b || '<tr><td colspan="4" class="muted">Nobody has joined yet.</td></tr>';
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('button'); if (!t || !G) return;
+    if (t.dataset.r) { sel = +t.dataset.r; render(); return; }
+    if (t.dataset.p) {
+      G.mk[sel] = G.mk[sel] || {}; G.man[sel] = G.man[sel] || {};
+      G.mk[sel][t.dataset.p] = t.dataset.m; G.man[sel][t.dataset.p] = true; save(); return;
+    }
+    if (t.id === 'openBtn') { G.r = sel; G.open = true; G.ans[sel] = G.ans[sel] || {}; save(); return; }
+    if (t.id === 'closeBtn') { G.open = false; autoMark(sel); save(); return; }
+    if (t.id === 'nextBtn') { sel = Math.min(G.rd.length, sel + 1); render(); return; }
+    if (t.id === 'addBtn') { G.rd.push({ q: 'Building ' + (G.rd.length + 1), h: '', a: '', acc: '' }); sel = G.rd.length; save(); return; }
+    if (t.id === 'newBtn') { if (confirm('Start a new game? All names and scores are cleared.')) { var old = G.rd; G = fresh(); G.rd = old; sel = 1; save(); } return; }
+    if (t.id === 'bigBtn') { document.body.classList.toggle('big'); t.textContent = document.body.classList.contains('big') ? 'Exit big screen' : 'Big screen'; return; }
+    if (t.id === 'csvBtn') {
+      var rows = [['Name', 'Correct', 'Wrong'].concat(G.rd.map(function (x, i) { return 'R' + (i + 1); }))];
+      Object.keys(G.ps).forEach(function (p) {
+        var s = scores(false)[p], line = [s[0], s[1], s[2]];
+        for (var r = 1; r <= G.rd.length; r++) { var a = (G.ans[r] || {})[p]; line.push(a == null ? '' : a + ' (' + (((G.mk[r] || {})[p] === 'c') ? 'right' : 'wrong') + ')'); }
+        rows.push(line);
+      });
+      var csv = rows.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'guess-the-building.csv'; a.click();
+    }
+  });
+  function keyEdit() {
+    var rd = G.rd[sel - 1]; rd.a = $('ansIn').value.trim(); rd.acc = $('accIn').value;
+    Object.keys(G.ans).forEach(function (r) { if (+r === sel) autoMark(sel); });
+    save();
+  }
+  $('ansIn').addEventListener('change', keyEdit);
+  $('accIn').addEventListener('change', keyEdit);
+
+  function start() {
+    $('gate').hidden = true; $('app').hidden = false;
+    G = store();
+    if (!G || !G.gid || !G.rd) G = fresh();
+    G.man = G.man || {}; G.fz = G.fz || {};
+    sel = G.r || 1;
+    store(G);
+    try { var q = qrcode(0, 'M'); q.addData('https://qourlite.xyz/building/'); q.make(); $('qr').innerHTML = q.createImgTag(6, 0); } catch (e) {}
+    render(); pollUp(); tick();
+  }
+  function sha(s) {
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function (b) {
+      return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    });
+  }
+  function tryKey(k) {
+    k = String(k || '').trim().toLowerCase();
+    return sha(k).then(function (h) { if (h !== HASH) return false; KEY = k; try { sessionStorage.setItem('gtb_key', k); } catch (e) {} start(); return true; });
+  }
+  $('keyBtn').onclick = function () { tryKey($('key').value).then(function (ok) { $('keyErr').hidden = ok; }); };
+  $('key').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('keyBtn').click(); });
+  var saved = null; try { saved = sessionStorage.getItem('gtb_key'); } catch (e) {}
+  if (saved) tryKey(saved);
+})();
+</script>
+</body>
+</html>
