@@ -224,6 +224,34 @@ body.crunch .rush .dig{animation:pump .5s infinite}
 .izb b{font:900 7.4cqh var(--disp);letter-spacing:.04em;text-transform:uppercase}.izb span{font:800 2cqw var(--head)}
 @keyframes izb{0%{transform:translate(-50%,14cqh)}12%,86%{transform:translate(-50%,0)}100%{transform:translate(-50%,14cqh)}}
 
+/* ---------- strikes: big X marks (dry run 2026-12-02: strikes were too easy to miss) ---------- */
+.board{right:22.4cqw}
+.rail{position:absolute;right:2cqw;top:39.6cqh;bottom:11.4cqh;width:19cqw;display:flex;flex-direction:column;gap:1.5cqh}
+.rk2{font:800 1cqw var(--mono);letter-spacing:.26em;text-transform:uppercase;color:var(--gold);margin-bottom:1cqh}
+.xbox{flex:none;padding:1.4cqh 1cqw 1.6cqh;border-radius:1cqw;background:rgba(4,20,12,.86);border:.14cqw solid rgba(255,59,48,.45)}
+.xbox .rk2{color:#ff6a5e}
+.rail .lamps{display:flex;gap:.8cqw}
+.rail .lamp{flex:1;height:10cqh;border-radius:.8cqw;display:grid;place-items:center;background:#1a0709;border:.2cqw solid rgba(255,59,48,.3)}
+.rail .lamp svg{height:80%;fill:none;stroke:rgba(255,59,48,.22);stroke-width:15;stroke-linecap:round}
+.rail .lamp.on{background:radial-gradient(120% 140% at 50% 30%,#ff5a4c,#c70f05 60%,#6a0500);border-color:#ffc2bb;box-shadow:0 0 2.6cqw rgba(255,59,48,.9)}
+.rail .lamp.on svg{stroke:#fff;filter:drop-shadow(0 .3cqh .3cqh rgba(0,0,0,.45))}
+.a5{flex:1;min-height:0;display:flex;flex-direction:column;padding:1.4cqh 1cqw 1.2cqh;border-radius:1cqw;background:rgba(4,20,12,.86);border:.14cqw solid rgba(255,201,60,.4)}
+.a5 ol{list-style:none;margin:0;padding:0;flex:1;display:flex;flex-direction:column;justify-content:space-around}
+.a5 li{display:flex;align-items:center;gap:.6cqw;font:800 2.7cqh/1 var(--body);color:var(--paper)}
+.a5 li i{flex:none;width:3.6cqh;height:3.6cqh;border-radius:50%;display:grid;place-items:center;font:900 2.2cqh/1 var(--disp);font-style:normal;background:var(--gold);color:#1b1200}
+.a5 li:nth-child(n+2) i{background:rgba(255,255,255,.16);color:#fff}
+.a5 li em{flex:none;width:3.2cqh;font-style:normal;font-size:2.6cqh;text-align:center}
+.a5 li span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.a5 li b{font:900 3.2cqh/1 var(--disp);color:var(--gold);font-variant-numeric:tabular-nums}
+.a5 li.e{opacity:.35;font-weight:600}
+.a5f{font:700 1.7cqh/1.25 var(--body);color:rgba(255,255,255,.7);margin-top:.8cqh}
+.bigx{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);display:flex;gap:2.4cqw;z-index:2}
+.bigx i{width:27cqh;height:27cqh;display:grid;place-items:center;border-radius:2.4cqh;background:rgba(40,2,4,.85);border:.7cqh solid #ff3b30;box-shadow:0 0 7cqh rgba(255,40,20,.85),inset 0 0 4cqh rgba(255,40,20,.4);animation:bigx 2.6s cubic-bezier(.2,.9,.3,1) calc(var(--k) * .12s) backwards}
+.bigx svg{width:84%;fill:none;stroke:#ff3b30;stroke-width:16;stroke-linecap:round;filter:drop-shadow(0 0 1.6cqh rgba(255,80,60,.9))}
+@keyframes bigx{0%{transform:scale(2.6);opacity:0}14%{transform:scale(.92);opacity:1}20%{transform:scale(1)}86%{opacity:1}100%{opacity:0}}
+.stamp.lo{top:74%;animation-duration:2.6s}
+.redwash.lng{animation-duration:2.6s}
+
 /* ---------- stamps and banners ---------- */
 .stamp{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%) rotate(-8deg);text-align:center;font:900 var(--sz) var(--disp);line-height:.9;letter-spacing:.02em;text-transform:uppercase;color:#ff3527;padding:2.2cqh 3cqw 2cqh;border:.7cqw double #ff3527;border-radius:1.4cqw;background:rgba(25,2,4,.82);filter:url(#ink) drop-shadow(0 1cqh 3cqw rgba(0,0,0,.6));animation:stamp 1.8s cubic-bezier(.2,.9,.3,1) forwards;white-space:nowrap}
 .stamp small{display:block;font:800 1.5cqw var(--mono);letter-spacing:.3em;margin-top:1.2cqh}
@@ -733,13 +761,15 @@ function build() {
     const r = cur(), max = Math.max(...r.a.map(a => Number(a[1]) || 0), 1), q = String(r.q);
     hist[0] = [S.teams[0].score]; hist[1] = [S.teams[1].score];
     h = `<div class="hud">${teamHtml(0)}<div class="mid"><div class="lab">${r.mult > 1 ? `<b class="mx">${r.mult === 3 ? 'Triple' : 'Double'} budget x${r.mult}</b>` : 'The budget'}</div><div class="pot gt" data-v="${S.pot}">${S.pot}</div>
-        <div class="lamps"><div class="lamp">WARNING</div><div class="lamp">FINAL WARNING</div><div class="lamp">FINAL_FINAL_v2</div></div></div>${teamHtml(1)}</div><div class="tug"><i></i><em></em></div>
+</div>${teamHtml(1)}</div><div class="tug"><i></i><em></em></div>
       <div class="subj"><div class="sl">Subject:<span>${S.useCustom ? 'You said / ' + r.n + ' replies' : S.ri < 4 ? 'Agenda item ' + (S.ri + 1) + ' of 4' : 'Bonus item'}</span>${pips()}</div>
         <div class="q" style="--qfs:${Math.max(1.9, Math.min(2.8, 290 / (q.length + 6)))}cqw">${q.split(' ').map((w, i) => `<span class="w" style="--i:${i}">${esc(w)}</span>`).join(' ')}</div><div class="cls">Classified</div></div>
       <div class="guesses" id="gs"></div>
-      <div class="board" style="grid-template-rows:repeat(${Math.ceil(r.a.length / 2)},1fr);--afs:${Math.min(2.7, 96 / Math.max(1, ...r.a.map(a => String(a[0]).length)))}cqw">${r.a.map((a, i) =>
+      <div class="board" style="grid-template-rows:repeat(${Math.ceil(r.a.length / 2)},1fr);--afs:${Math.min(2.5, 76 / Math.max(1, ...r.a.map(a => String(a[0]).length)))}cqw">${r.a.map((a, i) =>
         `<div class="tile t-${i}${S.revealed[i] ? ' open' : ''}" style="--i:${i}"><div class="sh"></div><div class="rk">${i + 1}</div><div class="rd">CLASSIFIED</div>
           <div class="pp" style="--k:${((Number(a[1]) || 0) / max).toFixed(3)}"><div class="an">${esc(a[0])}${r.mult > 1 ? `<div class="mxm">${esc(a[1])} x${r.mult} = ${(Number(a[1]) || 0) * r.mult} to the budget</div>` : ''}<div class="called"></div></div><div class="pt" data-to="${esc(a[1])}">${esc(a[1])}</div><div class="kpi"></div></div>${i ? '' : '<div class="tr">Top reply</div>'}</div>`).join('')}</div>
+      <div class="rail"><div class="xbox"><div class="rk2">Strikes</div><div class="lamps">${[0, 1, 2].map(() => `<div class="lamp"><svg viewBox="0 0 100 100"><path d="M24 24L76 76M76 24L24 76"/></svg></div>`).join('')}</div></div>
+        <div class="a5"><div class="rk2">Audience top 5</div><ol id="a5"></ol><div class="a5f">Call it on your phone. The top scorer gets promoted onto a team.</div></div></div>
       <div class="cap" id="cap"><div class="scl"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17"/><circle class="arc" cx="20" cy="20" r="17" transform="rotate(-90 20 20)"/></svg><b></b></div><span></span></div>
       <div class="dock"><div class="streak" id="stk"><svg viewBox="0 0 24 24"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 0 2 1 3 2 3 0-3-1-5 1-8z"/></svg><span>Synergy streak x<b>2</b></span></div>
         <div class="mode m${r.mult}"><b>x${r.mult}</b>${esc(S.useCustom ? 'The room has spoken / triple budget' : MODE(r.mult))}</div></div>`;
@@ -811,6 +841,7 @@ function syncRound() {
   const a0 = S.teams[0].score, a1 = S.teams[1].score, tg = $('.tug i'); if (tg) tg.style.width = (a0 + a1 ? a0 / (a0 + a1) * 100 : 50).toFixed(1) + '%';
   pot.classList.toggle('fire', S.pot >= 100);
   if ((S.buzz === 0 || S.buzz === 1) && S.buzz !== lastBuzz) slam(S.buzz, 'Buzzed in', buzzName()); lastBuzz = S.buzz;
+  const a5 = $('#a5'); if (a5) { const t = au.atop || [], h = [0, 1, 2, 3, 4].map(k => t[k] ? `<li><i>${k + 1}</i><em>${AV[t[k][3]] || ''}</em><span>${esc(t[k][0])}</span><b>${t[k][1]}</b></li>` : `<li class="e"><i>${k + 1}</i><em></em><span>Your name here?</span><b></b></li>`).join(''); if (a5.dataset.h !== h) { a5.dataset.h = h; a5.innerHTML = h; } }
   caption();
 }
 // where the show is: four boards, then the final
@@ -1031,10 +1062,11 @@ function effects(fx) {
   if (fx.clear) wipe();
   if (fx.stamp) {
     const sz = Math.min(11, 120 / String(fx.stamp).length);   // long stamps shrink so they always fit
-    over.querySelectorAll('.stamp,.redwash').forEach(e => e.remove());
-    over.insertAdjacentHTML('beforeend', `<div class="redwash"></div><div class="stamp" style="--sz:${sz}cqw">${esc(fx.stamp)}<small>${esc(fx.sub || 'strike')}</small></div>`);
+    over.querySelectorAll('.stamp,.redwash,.bigx').forEach(e => e.remove());
+    const xs = Math.max(0, Math.min(3, fx.xs | 0)), XS = '<svg viewBox="0 0 100 100"><path d="M24 24L76 76M76 24L24 76"/></svg>';
+    over.insertAdjacentHTML('beforeend', `<div class="redwash${xs ? ' lng' : ''}"></div>${xs ? `<div class="bigx">${[...Array(xs)].map((_, k) => `<i style="--k:${k}">${XS}</i>`).join('')}</div>` : ''}<div class="stamp${xs ? ' lo' : ''}" style="--sz:${xs ? Math.min(6, sz) : sz}cqw">${esc(fx.stamp)}<small>${esc(fx.sub || 'strike')}</small></div>`);
     stage.classList.remove('in', 'shake'); void stage.offsetWidth; stage.classList.add('shake'); setTimeout(() => stage.classList.remove('shake'), 520);
-    if (window.STAGE) STAGE.flash('#ff2a1a', 1.2); setTimeout(() => over.querySelectorAll('.stamp,.redwash').forEach(e => e.remove()), 1850);
+    if (window.STAGE) STAGE.flash('#ff2a1a', 1.2); setTimeout(() => over.querySelectorAll('.stamp,.redwash,.bigx').forEach(e => e.remove()), 2650);
   }
   if (fx.cards) { cardQ.push(...fx.cards); playCards(); }
   const heads = (fx.cards || []).map(c => String(c[1])).join(' / ');
@@ -1151,7 +1183,7 @@ function chipSay(text) {
 const AV = ['☕', '\u{1F4CE}', '\u{1F5A8}️', '\u{1F984}', '\u{1F422}', '\u{1F989}', '\u{1F419}', '\u{1F369}', '\u{1F335}', '\u{1F9CA}', '\u{1F996}', '\u{1F427}'];
 // Hot take: a one-tap phone poll whenever nothing is in play. Shown before the show and after each board.
 function hotSync() {
-  const el = document.getElementById('hot'), h = S.hot, on = !!h && !S.rule && !S.join && !S.vote && ((S.phase === 'title') || (S.phase === 'round' && S.awarded)); el.classList.toggle('on', on); if (!on) return;
+  const el = document.getElementById('hot'), h = S.hot, on = false && !!h && !S.rule && !S.join && !S.vote && ((S.phase === 'title') || (S.phase === 'round' && S.awarded)); el.classList.toggle('on', on); if (!on) return;
   const q = h.q; if (!q) return; const tot = h.c[0] + h.c[1];
   if (el.dataset.i !== String(h.i)) { el.dataset.i = h.i; el.innerHTML = `<div class="hk">Hot take / vote on your phone</div><div class="hq"></div>` + [0, 1].map(() => '<div class="hr"><span></span><u><i></i></u><b>0%</b></div>').join('') + '<div class="hf"></div>'; }
   el.querySelector('.hq').textContent = q[0]; el.querySelectorAll('.hr').forEach((r, i) => { const pc = tot ? Math.round(h.c[i] / tot * 100) : 0; r.querySelector('span').textContent = q[i + 1]; r.querySelector('i').style.width = pc + '%'; r.querySelector('b').textContent = pc + '%'; });
@@ -1165,7 +1197,7 @@ function rulesSync() {
   el.innerHTML = `<div class="rb"><div class="rk">House rules / ${r.i + 1} of ${r.n} / ${esc(r.k)}</div><h1>${esc(r.h)}</h1><ol>${r.l.map(x => `<li>${esc(x)}</li>`).join('')}</ol><div class="rd">${Array.from({length: r.n}, (_, i) => `<i class="${i <= r.i ? 'on' : ''}"></i>`).join('')}</div></div>`;
 }
 function voteSync() {
-  const el = document.getElementById('vote'), v = S.vote; el.classList.toggle('on', !!v); if (!v) return;
+  const el = document.getElementById('vote'), v = S.phase === 'round' ? S.vote : null; el.classList.toggle('on', !!v); if (!v) return;
   const tot = v.c[0] + v.c[1], foot = v.open ? 'Vote on your phone now' : v.w === null ? 'Voting opens after both pitches' : v.w < 0 ? 'Tie. The host decides.' : esc(v.n[v.w]) + ' is hired';
   if (!el.firstChild) el.innerHTML = '<div class="vk">Pitch-off / live vote</div><div class="vq"></div><div class="vr">' + [0, 1].map(i => `<div class="c${i}"><div class="vn"><span></span><b>0</b></div><div class="vb"><i></i></div></div>`).join('') + '</div><div class="vf"></div>';
   el.querySelector('.vq').textContent = v.q; el.querySelector('.vf').innerHTML = foot;

@@ -209,6 +209,8 @@ table.l td.act,table.l th.act{background:#fff3e3}
 .dock input{border-radius:10px;padding:9px 12px;background:#f6f1e6}
 .dock .muted{color:#9fb6a7}
 #gagMenu{border:0;border-radius:14px;background:var(--cream)}
+.locked{padding:10px 12px;border-radius:10px;background:#e6f2ea;border:2px solid var(--green);font-size:14px;line-height:1.35}.locked b{display:block;font-size:17px;color:var(--green);margin-bottom:3px}
+.promo{margin-top:12px;border:3px solid var(--orange)}.promo.done{border-color:var(--green)}.promo .row{flex-wrap:wrap}.promo .row button{flex:1 1 260px}
 .cups{margin-bottom:12px}.row.cu{flex-wrap:wrap}.row.cu b{flex:1 1 auto;min-width:5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 <script src="questions.js"></script>
@@ -301,7 +303,9 @@ let REH = null;
 // ---------- link to the audience screen ----------
 // Every update goes out twice: on a broadcast channel (survives a refresh of either window) and straight to the window this page opened.
 const bc = 'BroadcastChannel' in window ? new BroadcastChannel('replyall') : null;
+let sceneId = '';
 function push(fx) {
+  const sc = S.phase + '/' + S.ri + '/' + !!S.useCustom; if (sc !== sceneId) { if (sceneId && S.vote) S.vote = null; sceneId = sc; }
   try { localStorage.setItem(KEY, REH ? REH.keep : JSON.stringify(S)); } catch (e) {}   // a refresh in the middle of a demo brings back the real game
   S.aud = aud(); seq = Math.max(seq + 1, Date.now()); const m = {S, fx: fx || {}, seq};
   try { if (bc) bc.postMessage(m); } catch (e) {} try { if (win && !win.closed) win.postMessage(m, '*'); } catch (e) {}
@@ -454,9 +458,13 @@ function setRole(p, r) { const o = S.pl[p]; if (!o) return; o.as = true; o.h = r
 function fromRoster(p) { const o = S.pl[p]; if (!o || o.man) return; const r = rosterRole(o.n); if (r !== null) setRole(p, r); else if (o.as) { o.as = false; o.h = false; } }
 const roleOf = p => { const o = S.pl[p]; return o.h ? 'h' : o.t; };
 function gmatch(txt, r) {
-  const t = norm(txt); if (t.length < 2) return -1; const w = x => ' ' + x + ' ';
-  return r.a.findIndex(a => [a[0]].concat(String(a[2] || '').split(',')).map(norm).filter(Boolean).some(c => c === t || (t.length >= 3 && c.length >= 3 && (w(c).includes(w(t)) || w(t).includes(w(c))))));
+  const t = norm(txt); if (t.length < 2) return -1; const w = x => ' ' + x + ' ', cs = a => [a[0]].concat(String(a[2] || '').split(',')).map(norm).filter(Boolean);
+  const k = r.a.findIndex(a => cs(a).some(c => c === t || (t.length >= 3 && c.length >= 3 && (w(c).includes(w(t)) || w(t).includes(w(c))))));
+  if (k >= 0 || t.length < 4) return k;
+  return r.a.findIndex(a => cs(a).some(c => c.length >= 4 && lev(c, t) <= (Math.max(c.length, t.length) >= 9 ? 2 : 1)));   // close misspellings: one letter off, two in longer answers
 }
+function lev(a, b) { if (Math.abs(a.length - b.length) > 2) return 9; let p = Array.from({length: b.length + 1}, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[b.length]; }
 const gain = p => { const b = S.gb, x = b && !b.banked && b.g[p]; return x && x[1] >= 0 && S.revealed[x[1]] ? cur().a[x[1]][1] * cur().mult : 0; };
 const total = p => S.pl[p].s + gain(p);
 // ---------- the Family Feud flow, automated ----------
@@ -481,8 +489,8 @@ function judge(k, txt) {
     }
     if (k >= 0) A.reveal(k); else { miss(); A.wrong(); }
     const win = f.k < 0 ? (k < 0 ? null : t) : (k >= 0 && k < f.k ? t : f.t);
-    if (win === null) { S.fo = null; S.buzz = null; jnote = 'Both missed. Face-off again: open the buzzers for the next two players.'; return up(); }
-    return foWin(win, T(win) + ' had the higher answer and plays the board.');
+    if (win === null) { S.fo = {first: {t, k: -1}, next: 1 - t}; S.buzz = null; jnote = 'Both missed. No new buzz: ' + T(1 - t) + ' answers next, and any answer on the board wins the board.'; return up(); }
+    return foWin(win, T(win) + (f.k < 0 ? ' found one on the board' : ' had the higher answer') + ' and plays the board.');
   }
   if (S.strikes >= 3) {
     const o = 1 - S.control;
@@ -517,7 +525,8 @@ function aud() {
   const b = S.gb, live = S.phase === 'round' && b && !b.banked, g = live ? Object.values(b.g) : [], hits = [];
   g.forEach(x => { if (x[1] >= 0) hits[x[1]] = (hits[x[1]] || 0) + 1; });
   const ids = Object.keys(S.pl), top = ranked().filter(p => total(p) > 0).slice(0, 5).map(p => [S.pl[p].n || guest(p), total(p), S.pl[p].t, S.pl[p].a]);
-  return {n: ids.length, g: g.length, hits, top, names: ids.slice(-6).map(p => S.pl[p].n || guest(p))};
+  const atop = ranked().filter(p => S.pl[p].t === 2 && total(p) > 0).slice(0, 5).map(p => [S.pl[p].n || guest(p), total(p), 2, S.pl[p].a]);
+  return {n: ids.length, g: g.length, hits, top, atop, names: ids.slice(-6).map(p => S.pl[p].n || guest(p))};
 }
 // What each phone shows about itself: [points, points from this board so far, 0 no guess / 1 waiting / 2 on the board / 3 not on the board, rank]. Capped to fit the relay.
 function pmap() {
@@ -541,22 +550,13 @@ function evt(k) { if (!S.ev) S.ev = {}; S.ev[k] = 1; }
 const HOT = [['Reply all is...', 'Sometimes necessary', 'A crime'], ['Cameras on in meetings?', 'Yes, be present', 'Never. Snacks.'], ['The ideal meeting is...', '15 minutes', 'An email'],
   ['The office thermostat is...', 'Too cold', 'Too hot'], ["'Per my last email' is...", 'Polite', 'A declaration of war'], ['Fridge leftovers after Friday are...', 'Fair game', 'Still theirs'],
   ['Microwaving fish at work is...', 'Your right', 'A fireable offense'], ['Out of office replies should be...', 'Professional', 'Unhinged'], ['The open office plan is...', 'Collaboration', 'Chaos'], ['Sign off with...', 'Thanks!', 'Thanks.']];
-const hotOn = () => !S.vote && ((S.phase === 'title' && !S.rule) || (S.phase === 'round' && S.awarded));
+const hotOn = () => false;   // hot takes are switched off (dry run 2026-12-02: too much on the screens)
 function nextHot() { const i = S.hot ? (S.hot.i + 1) % HOT.length : 1; S.hot = {i, c: [0, 0], q: HOT[i]}; }
 const mvpCands = () => ranked().filter(p => S.pl[p].t === 0 || S.pl[p].t === 1).slice(0, 8);
 // The latest message of one kind from each phone.
 function latest(msgs, f) { const o = {}; msgs.forEach(m => { if (f(m) && (!o[m.p] || m.t >= o[m.p].t)) o[m.p] = m; }); return o; }
-function takeFun(msgs) {
-  let ch = false; const b = S.gb;
-  if (b && !b.banked && S.phase === 'round' && !S.awarded) {
-    const last = latest(msgs, m => m.k === 'bet' && m.g === b.id && (m.v === 0 || m.v === 1) && (b.open || (m.rt || m.t) <= b.lockAt + 1000));
-    Object.values(last).forEach(m => { if (!b.bet) b.bet = {}; if (b.bet[m.p] !== m.v) { b.bet[m.p] = m.v; plAdd(m.p, m.name, m.team, m.av, m.jt); ch = true; } }); }
-  if (!S.hot || !S.hot.q) S.hot = {i: 0, c: [0, 0], q: HOT[0]};
-  if (hotOn()) { const c = [0, 0]; Object.values(latest(msgs, m => m.k === 'hot' && m.h === S.hot.i && (m.v === 0 || m.v === 1))).forEach(m => c[m.v]++); if (c[0] !== S.hot.c[0] || c[1] !== S.hot.c[1]) { S.hot.c = c; ch = true; } }
-  if (!S.bingo) S.bingo = {};
-  msgs.forEach(m => { if (m.k !== 'bingo' || S.bingo[m.p] || !hasBingo(m.p)) return; plAdd(m.p, m.name, m.team, m.av, m.jt);
-    const n = Object.keys(S.bingo).length + 1, bonus = [100, 60, 40][n - 1] || 20, pl = S.pl[m.p]; S.bingo[m.p] = n; pl.s += bonus; ch = true;
-    push({toast: ['Office bingo' + (n === 1 ? ' / first!' : ' #' + n), (pl.n || guest(m.p)) + ' +' + bonus, pl.a]}); });
+function takeFun(msgs) {   // side bets, office bingo and hot takes were switched off after the dry run (2026-12-02); the MVP vote stays
+  let ch = false;
   if (S.phase === 'winner' && !S.mvpDone) { const ok = new Set(mvpCands()), c = {}; Object.values(latest(msgs, m => m.k === 'mvp' && ok.has(m.v))).forEach(m => { c[m.v] = (c[m.v] || 0) + 1; });
     if (JSON.stringify(c) !== JSON.stringify(S.mvp || {})) { S.mvp = c; ch = true; const el = document.getElementById('mvpN'); if (el) el.textContent = Object.values(c).reduce((a, x) => a + x, 0); } }
   if (ch) push();
@@ -643,6 +643,17 @@ function callups() {
   return `<div class="three even cups"><div class="card"><h2><b>1</b>Fast-track promotion</h2><p class="muted">One per game, after Round 2. The top audience phone scorer joins a team: their phone becomes a buzzer for that team. No points added.</p>${promo}</div>
     <div class="card" style="grid-column:span 2"><h2><b>2</b>Pitch-off</h2><p class="muted">Optional, one per game, right after the promotion. Two volunteers, 30 seconds each, the room votes on their phones. The winner joins a team and that team gets ${PITCH_BONUS} bonus points.</p>${pitch}</div></div>`;
 }
+// Between boards: the top audience phone player, with one button per team. One promotion per game.
+function promoCard() {
+  if (!ONLINE) return ''; const behind = S.teams[0].score === S.teams[1].score ? null : S.teams[0].score < S.teams[1].score ? 0 : 1;
+  if (S.promo) return `<div class="card promo done"><h2>Promotion done</h2><p><b>${esc(S.promo.n)}</b> plays for ${esc(S.teams[S.promo.t].name)} now. Their phone is a buzzer for that team. One promotion per game.</p></div>`;
+  const p = ranked().filter(k => S.pl[k].t === 2 && total(k) > 0)[0];
+  if (!p) return `<div class="card promo"><h2>Promote the top audience player</h2><p class="muted">Nobody in the audience has scored yet. People score by calling an answer on their phone before the first answer shows.</p></div>`;
+  const nm = S.pl[p].n || guest(p);
+  return `<div class="card promo"><h2>Promote the top audience player</h2><p>Number 1 in the audience right now: <b>${esc(nm)}</b>, ${total(p)} points. Planned for right after Round 2, once per game. Say their name, invite them up, then press one button:</p>
+    <div class="row">${[0, 1].map(t => `<button class="${t === behind || behind === null ? 'go' : ''} big" ${t === behind || behind === null ? 'data-cue="cuP"' : ''} onclick="A.promote('${p}',${t})">Promote ${esc(nm)} to ${esc(S.teams[t].name)}</button>`).join('')}</div>
+    <p class="muted">${behind !== null ? 'Orange = the team that is behind. ' : ''}Their phone turns into a buzzer for that team by itself. Their points stay with them. Changed your mind? Undo.</p></div>`;
+}
 // One plain sentence that tells the host what to do next.
 // ---------- run of show: the steps of the current phase, in order ----------
 // Each step: [short label, done, cue key, what to do]. The first step that is not done is "now": its text is the
@@ -651,7 +662,7 @@ const RULES = [
   ['How to play', 'Guess what the office said', ['We surveyed people about office life.', 'Guess the popular answer, not the right one.', 'On the board = points.'], 'We asked real people about office life. You are not guessing the right answer. You are guessing the popular one.'],
   ['The face-off', 'Fastest buzz plays', ['One player per team steps up.', 'First buzz answers first.', 'Best answer wins the board for the team.'], 'Each round starts with a face-off. One player from each team, fastest buzz answers first, and the better answer wins the board.'],
   ['Three strikes', 'Hostile takeover', ['The team answers one at a time.', 'A wrong answer is a strike.', 'Three strikes: the other team gets one guess to steal it all.'], 'The team that wins the board answers one at a time. Three wrong answers and the other team gets one guess to steal every point on the board.'],
-  ['Audience', 'You play too', ['Scan the code. Join as audience.', 'Call your guess before the first answer shows.', 'On the board = your points.'], 'Audience, you play too. Join on your phone, call a guess every round before the first reveal, and if it is on the board, the points are yours.'],
+  ['Audience', 'You play too', ['Scan the code. Join as audience.', 'Call your guess before the first answer shows.', 'On the board = your points. Top 5 show on the big screen.'], 'Audience, you play too. Join on your phone, call a guess every round before the first reveal, and if it is on the board, the points are yours.'],
   ['Get called up', 'Two of you join the teams', ['After Round 2, two people from the audience join the teams.', 'First: the top phone scorer is promoted.', 'Then the pitch-off: two volunteers pitch a silly topic for 30 seconds. You vote. The winner joins with 50 points.'], 'After Round 2, two of you get called up onto the teams. First, whoever has scored the most on their phone is promoted, and their phone becomes a buzzer. Second, the pitch-off. Two volunteers each get 30 seconds to pitch a silly topic I read out, everyone votes on their phone, and the winner joins a team and brings a 50 point signing bonus.'],
   ['The stakes', 'It gets bigger', ['Round 3 pays double.', 'You said round: the room writes the board. Triple.', 'Final round: hit 200 together and the whole room wins.'], 'Round 3 pays double. Then you write the board yourselves, for triple points. Then the final round decides it.']];
 function flow() {
@@ -671,7 +682,7 @@ function flow() {
       ['Face-off', S.control !== null, S.buzzOpen ? 'buzz' : foTeam() === null ? 'first' : 'say', S.buzzOpen ? 'Buzzers are open. Waiting for the first buzz. No buzzers? Click who buzzed first.' : foTeam() === null ? 'Click who buzzed first.' : 'Type what ' + T(foTeam()) + ' said and press Enter. The top answer wins the board; otherwise the other team answers and the higher answer wins.'],
       ['Answers', S.awarded || all || S.strikes >= 3, 'say', 'Type each answer ' + (S.control !== null ? T(S.control) : 'the team') + ' gives and press Enter. On the board: it opens. Not there: a strike. Three strikes and the other team gets one answer to steal.'],
       ['Budget', S.awarded, 'say', steal ? T(1 - S.control) + ' gets one answer to steal. Type it and press Enter: the game gives the budget to the right team.' : 'Board cleared: the budget goes to ' + (S.control !== null ? T(S.control) : 'the team') + ' by itself.']];
-    if (cu) f.push(['Call-ups', !!S.promo, cuOpen ? 'cuP' : 'cu', cuOpen ? 'Fast-track promotion: send the top audience player to a team (glowing button). Then, if you like, one pitch-off.' : 'Round 2 is done: time to promote the top audience player. Open Audience call-ups.']);
+    if (cu) f.push(['Call-ups', !!S.promo, 'cuP', S.awarded ? 'Round 2 is done: promote the top audience player with the glowing button at the bottom. Then, if you like, one pitch-off (Audience call-ups, left side).' : 'After this board: promote the top audience player.']);
     const nx = nextStep(); if (nx) f.push(['Next', false, 'next', 'Board finished. When the room is ready, press Next: ' + nx[0] + '.']);
     return f;
   }
@@ -685,7 +696,7 @@ function flow() {
     const a = S.la[0], b = S.la[1], two = S.lp === 1;
     return [['Clock 1', two || !!tick || S.timer < CLK[0] || a.some(c => c.t || c.st), 'tstart', 'Player 1 (' + T(0) + ') is up, player 2 out of earshot. Start the clock and read the first question.'],
       ['Type 1', two || a.some(c => c.st) || (!tick && S.timer < CLK[0]), 'ltable', 'Type what player 1 says in the ' + T(0) + ' column. Enter jumps to the next row.'],
-      ['Reveal 1', a.every(c => c.sp), 'lnext', 'Reveal player 1 one step at a time: Space or the glowing button. Click a chip under a question first to set its points.'],
+      ['Reveal 1', a.every(c => c.sp), 'lnext', 'Reveal player 1 one step at a time: Space or the glowing button. Typed answers that match score by themselves. Click a chip under a question only to correct the points.'],
       ['Switch', two, 'lp1', 'Bring player 2 in. Switch to ' + T(1) + '.'],
       ['Clock 2', two && (!!tick || S.timer < CLK[1] || b.some(c => c.t || c.st)), 'tstart', 'Player 2 (' + T(1) + '): start the clock. Same questions, no repeats.'],
       ['Type 2', b.some(c => c.st) || (two && !tick && S.timer < CLK[1]), 'ltable', 'Type what player 2 says in the ' + T(1) + ' column. A repeat answer turns red.'],
@@ -754,7 +765,7 @@ const A = {
     cards.push(['Agenda item ' + (i + 1), 'ROUND ' + (i + 1), MODE(G.rounds[i].mult)]); up({cards}); later(() => chipLine('round'), cards.length * 2400 + 300); },
   showQ() { S.showQ = !S.showQ; up(); },
   read() { const r = cur(); S.showQ = true; up(); speak(r.id, r.q); },
-  async buzzOpen() { openedAt = Date.now(); S.buzz = null; S.buzzPid = null; armed = false; S.buzzOpen = true; S.showQ = true; up(); if (document.activeElement) document.activeElement.blur(); await pollPhones(false); armed = true; },
+  async buzzOpen() { if (S.phase === 'round' && S.control !== null) return; openedAt = Date.now(); S.buzz = null; S.buzzPid = null; armed = false; S.buzzOpen = true; S.showQ = true; up(); if (document.activeElement) document.activeElement.blur(); await pollPhones(false); armed = true; },
   buzzClear() { if (Date.now() - openedAt < 500) return;   // the second half of a double-click on Open buzzers lands on Close buzzers
     S.buzz = null; S.buzzPid = null; S.buzzOpen = false; up(); },
   control(i) { snap(); S.control = i; S.buzz = null; S.fo = null; jnote = ''; up(); },
@@ -776,10 +787,10 @@ const A = {
   said(v) { said = v; },
   strike() { if (S.strikes >= 3 || S.phase !== 'round' || Date.now() - struckAt < 450) return; struckAt = Date.now(); snap();   // a double-click is one strike, not two
     gbLock(); S.buzzOpen = false; S.buzz = null; S.strikes++; S.items++; evt('strike'); if (S.strikes === 3) evt('three'); streak = 0; SFX.strike(); if (S.strikes === 2) later(() => SFX.tension(1), 1200); const a = said; said = '';
-    const pool = STAMPS[S.strikes - 1]; up({stamp: pool[S.items % pool.length], sub: STRIKE_SUB[S.strikes - 1]});
+    const pool = STAMPS[S.strikes - 1]; up({stamp: pool[S.items % pool.length], sub: STRIKE_SUB[S.strikes - 1], xs: S.strikes});
     if (S.strikes === 3) later(() => A.takeover(), 1900); else if (a.trim() || Math.random() < .6) later(() => chipLine('strike'), 600);
     roast(a, cur().q); },
-  wrong() { snap(); gbLock(); S.items++; SFX.strike(); const a = said; said = ''; up({stamp: WRONG[S.items % WRONG.length], sub: 'not on the board'}); later(() => chipLine('strike'), 600); roast(a, cur().q); },
+  wrong() { snap(); gbLock(); S.items++; SFX.strike(); const a = said; said = ''; up({stamp: WRONG[S.items % WRONG.length], sub: 'not on the board', xs: 1}); later(() => chipLine('strike'), 600); roast(a, cur().q); },
   clearStrikes() { snap(); S.strikes = 0; SFX.tension(0); up(); },
   takeover() { const o = S.control === null ? null : 1 - S.control; SFX.takeover(); later(() => SFX.tension(2), 1800); up({cards: [['Three strikes', 'HOSTILE TAKEOVER', o === null ? 'One answer to steal the budget' : S.teams[o].name + ': one answer to steal the budget', 3600]]}); later(() => chipLine('takeover', true), 2200); },
   steal(ok) { A.award(ok ? 1 - S.control : S.control, ok ? 'stolen' : 'kept'); },
@@ -824,11 +835,15 @@ const A = {
   lplayer(p) { snap(); S.lp = p; A.tstop(); S.timer = CLK[p ? 1 : 0]; S.hideP1 = p === 1; S.lq = null; up(); },
   lhide() { S.hideP1 = !S.hideP1; up(); },
   lq(i) { if (S.lq !== i) { S.lq = i; push(); } },
-  ltext(p, i, v) { S.la[p][i].t = v; push(); },
-  lpts(p, i, v) { S.la[p][i].p = Number(v) || 0; push(); },
+  // A typed answer scores by itself when it matches an answer or one of its also-accepted words. A chip click or typed points win.
+  ltext(p, i, v) { const c = S.la[p][i], q = G.lightning[S.li].qs[i]; c.t = v; if (!v.trim()) c.man = false;
+    if (!c.man) { const k = gmatch(v, q); c.p = k >= 0 ? q.a[k][1] : 0; const el = document.getElementById('lp' + p + i); if (el) el.value = c.p;
+      const m = document.getElementById('lm' + p + i); if (m) m.textContent = k >= 0 ? '= ' + q.a[k][0] : v.trim() ? 'no match' : ''; }
+    push(); },
+  lpts(p, i, v) { S.la[p][i].p = Number(v) || 0; S.la[p][i].man = true; push(); },
   ldup(p, i, el) { const d = p === 1 && isDup(i); el.classList.toggle('dup', d); if (d) { evt('dup'); SFX.dup(); push({stamp: 'DUPLICATE', sub: 'give a different answer'}); } },
   lgo(p, i) { const el = document.getElementById('lt' + p + (i + 1)); if (el) el.focus(); else document.activeElement.blur(); },
-  lfill(i, k) { snap(); const a = G.lightning[S.li].qs[i].a[k], c = S.la[S.lp][i]; if (!c.t) c.t = a[0]; c.p = a[1]; up(); },
+  lfill(i, k) { snap(); const a = G.lightning[S.li].qs[i].a[k], c = S.la[S.lp][i]; if (!c.t) c.t = a[0]; c.p = a[1]; c.man = true; up(); },
   // One button walks the whole reveal: answer, then its points, row by row, player 1 then player 2.
   lstep() { for (const p of [0, 1]) for (let i = 0; i < 5; i++) { const c = S.la[p][i]; if (c.st && c.sp) continue; if (p === 1 && S.lp === 0) return null; return [p, i, c.st ? 'sp' : 'st']; } return null; },
   lnext() { const s = A.lstep(); if (!s) return; snap(); const [p, i, what] = s, c = S.la[p][i]; if (p === 1) S.hideP1 = false; S.lq = i; c[what] = true; A.tstop();
@@ -1021,8 +1036,8 @@ function render() {
   if (ph === 'round') {
     const canSteal = S.strikes >= 3 && S.control !== null && !S.awarded, o = S.control === null ? 0 : 1 - S.control, all = r.a.every((_, i) => S.revealed[i]);
     h += `<div class="three"><div class="card"><h2><b>1</b>Face-off</h2>
-        ${S.buzzOpen ? '<button class="big wide" onclick="A.buzzClear()">Close buzzers</button><p class="muted">While open, keyboard keys are buzzers. Click an answer to close them.</p>' : '<button class="go big wide" data-cue="buzz" onclick="A.buzzOpen()">Open buzzers</button>'}
-        <span class="status ${S.buzzOpen || S.buzz !== null ? 'hot' : ''}">${S.buzzOpen ? 'Open. Waiting...' : S.buzz !== null ? esc(buzzer()) + ' buzzed first' : S.control !== null ? esc(S.teams[S.control].name) + ' plays this board' : S.fo ? esc(S.teams[S.fo.next].name) + ' answers next' : 'Buzzers closed'}</span>
+        ${S.control !== null ? `<div class="locked"><b>Buzzers are off</b>${esc(S.teams[S.control].name)} keeps answering until 3 strikes. Then ${esc(S.teams[1 - S.control].name)} gets one answer to steal. The buzzers come back at the next question.</div>` : S.buzzOpen ? '<button class="big wide" onclick="A.buzzClear()">Close buzzers</button><p class="muted">While open, keyboard keys are buzzers. Click an answer to close them.</p>' : '<button class="go big wide" data-cue="buzz" onclick="A.buzzOpen()">Open buzzers</button>'}
+        <span class="status ${S.buzzOpen || S.buzz !== null ? 'hot' : ''}">${S.buzzOpen ? 'Open. Waiting...' : S.buzz !== null ? esc(buzzer()) + ' buzzed first' : S.control !== null ? esc(S.teams[S.control].name) + (S.strikes >= 3 && !S.awarded ? ' is out. ' + esc(S.teams[1 - S.control].name) + ' steals' : ' plays this board') : S.fo ? esc(S.teams[S.fo.next].name) + ' answers next' : 'Buzzers closed'}</span>
         ${S.control === null ? `<p class="muted" style="margin-top:12px">No buzzers? Click who buzzed first:</p>
         ${S.teams.map((t, i) => `<button class="wide ${foTeam() === i ? 'on' : ''}" data-cue="first${i}" onclick="A.first(${i})">${esc(t.name)}</button>`).join('')}` : ''}
         <details style="margin-top:8px"><summary class="muted">Skip the face-off</summary>${S.teams.map((t, i) => `<button class="wide ${S.control === i ? 'on' : ''}" data-cue="ctl${i}" onclick="A.control(${i})">${esc(t.name)} plays the board</button>`).join('')}</details>
@@ -1039,7 +1054,7 @@ function render() {
       <div class="card"><h2><b>3</b>The budget</h2><div class="pot">${S.pot}<small>points on this board</small></div>
         ${S.awarded ? `<span class="status">Given</span><button class="wide" onclick="A.rest()" ${all ? 'disabled' : ''}>Reveal the rest</button>`
           : canSteal ? `<span class="status warn">Three strikes: ${esc(S.teams[o].name)} gets one answer</span><button class="go wide" data-cue="steal" onclick="A.steal(true)">Steal worked: ${esc(S.teams[o].name)}</button><button class="go wide" data-cue="steal" onclick="A.steal(false)">Steal failed: ${esc(S.teams[S.control].name)} keeps it</button><p class="muted">Type their answer in step 2 and the game decides. These buttons are only to overrule it.</p>`
-          : (S.strikes >= 3 ? '<span class="status warn">Three strikes. Pick who was playing in step 1 to offer the steal.</span>' : '') + S.teams.map((t, i) => `<button class="go wide" data-cue="award${i}" onclick="A.award(${i})">Give to ${esc(t.name)}</button>`).join('')}</div></div>`;
+          : (S.strikes >= 3 ? '<span class="status warn">Three strikes. Pick who was playing in step 1 to offer the steal.</span>' : '') + S.teams.map((t, i) => `<button class="go wide" data-cue="award${i}" onclick="A.award(${i})">Give to ${esc(t.name)}</button>`).join('')}</div></div>${S.awarded ? promoCard() : ''}`;
   }
 
   if (ph === 'survey') {
@@ -1060,14 +1075,14 @@ function render() {
 
   if (ph === 'lightning') {
     const set = G.lightning[S.li], total = ltotal(), st = A.lstep();
-    const cell = (p, i) => { const c = S.la[p][i]; return `<td style="white-space:nowrap" class="${S.lp === p ? 'act' : ''}"><input class="t ${p === 1 && isDup(i) ? 'dup' : ''}" id="lt${p}${i}" value="${esc(c.t)}" placeholder="what they said" onfocus="A.lq(${i})" oninput="A.ltext(${p},${i},this.value)" onchange="A.ldup(${p},${i},this)" onkeydown="if(event.key==='Enter')A.lgo(${p},${i})"> <input class="p" type="number" value="${c.p}" oninput="A.lpts(${p},${i},this.value)" aria-label="points">
-      <span class="muted">${c.sp ? '&#10003;&#10003;' : c.st ? '&#10003;' : ''}</span></td>`; };
+    const cell = (p, i) => { const c = S.la[p][i]; return `<td style="white-space:nowrap" class="${S.lp === p ? 'act' : ''}"><input class="t ${p === 1 && isDup(i) ? 'dup' : ''}" id="lt${p}${i}" value="${esc(c.t)}" placeholder="what they said" onfocus="A.lq(${i})" oninput="A.ltext(${p},${i},this.value)" onchange="A.ldup(${p},${i},this)" onkeydown="if(event.key==='Enter')A.lgo(${p},${i})"> <input class="p" id="lp${p}${i}" type="number" value="${c.p}" oninput="A.lpts(${p},${i},this.value)" aria-label="points">
+      <span class="muted">${c.sp ? '&#10003;&#10003;' : c.st ? '&#10003;' : ''}</span><small class="muted" id="lm${p}${i}" style="display:block"></small></td>`; };
     h += `<div class="three even"><div class="card"><h2><b>1</b>Type the answers</h2>
         <div class="row"><button class="${S.lp===0?'on':''}" onclick="A.lplayer(0)">${esc(S.teams[0].name)}</button><button class="${S.lp===1?'on':''}" data-cue="lp1" onclick="A.lplayer(1)">${esc(S.teams[1].name)}</button><span class="bigtxt" id="tm" style="margin-left:auto">${S.timer}s</span></div>
         <div class="row"><button class="go" data-cue="tstart" onclick="A.tstart()">Start clock</button><button onclick="A.tstop();push()">Stop</button><button onclick="A.treset()">Reset</button></div></div>
       <div class="card"><h2><b>2</b>Score, then reveal</h2>
         <button class="go big wide" style="margin-top:0" data-cue="lnext" onclick="A.lnext()" ${st ? '' : 'disabled'}>${st ? 'Reveal ' + (st[2] === 'st' ? 'answer ' : 'points ') + (st[1] + 1) + ' for ' + esc(S.teams[st[0]].name) : S.lp === 0 && S.la[0].every(c => c.sp) ? 'Now switch to ' + esc(S.teams[1].name) : 'All revealed'} <kbd>Space</kbd></button>
-        <p class="muted">Click a chip under a question to set the points first. No match means 0. Points go to that player's team as they are revealed.</p></div>
+        <p class="muted">Typed answers score by themselves when they match the board or an also-accepted word. Close but not matched? Click the chip under the question to give the points. Points go to that player's team as they are revealed.</p></div>
       <div class="card"><h2><b>3</b>Target ${G.lightningTarget}</h2><div class="pot">${total}<small>${esc(G.finalStakes || '')}</small></div></div></div>
       <div class="card" style="margin-top:12px" data-cue="ltable"><table class="l"><tr><th>Question <select onchange="A.lset(this.value)">${G.lightning.map((s, i) => `<option value="${i}" ${i===S.li?'selected':''}>${esc(s.name)}</option>`).join('')}</select></th><th class="${S.lp === 0 ? 'act' : ''}">${esc(S.teams[0].name)} player (${CLK[0]}s) <button style="padding:0 6px" class="${S.hideP1?'on':''}" onclick="A.lhide()">${S.hideP1 ? 'hidden on screen' : 'hide on screen'}</button></th><th class="${S.lp === 1 ? 'act' : ''}">${esc(S.teams[1].name)} player (${CLK[1]}s) <button style="padding:0 6px" onclick="A.lclear()">Clear all</button></th></tr>
         ${set.qs.map((q, i) => `<tr><td><b>${i+1}. ${esc(q.q)}</b> <button onclick="A.lread(${i})" style="padding:0 6px">Read</button>

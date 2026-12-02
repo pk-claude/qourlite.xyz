@@ -545,7 +545,7 @@ function show() {
   lastMode = mode;
   showCall(); showVote(); takePromo(); showFun();
   $('survey').classList.toggle('hide', !v);
-  if (team === 2 && st && !v) $('lobby').classList.add('hide');   // the audience has the fun cards instead of a mute card
+  if (team === 2 && st && !v && !$('call').classList.contains('hide')) $('lobby').classList.add('hide');   // the call-it card replaces the mute card while a board is up
   $('stage').classList.toggle('hide', (!!v && !/^(open|sent)$/.test(mode)) || (team === 2 && $('lobby').classList.contains('hide')));
   document.body.classList.toggle('hot', /^(open|sent|first|slow)$/.test(mode));   // the hand is in play: it moves to the top of the screen
   if (v) $('mail').classList.add('hide');   // the survey card already carries the question   // the survey gets the whole screen unless a buzz is in play
@@ -613,32 +613,13 @@ function bcard(p) { let h = 7; for (const ch of String(p)) h = (Math.imul(h, 31)
   const c = a.slice(0, 8); c.splice(4, 0, 'free'); return c; }
 const CARD = bcard(pid);
 $('bgrid').innerHTML = CARD.map(k => `<div class="${k === 'free' ? 'free hit' : ''}">${BL[k]}</div>`).join('');
-function showFun() {
-  const on = joined && st, ev = new Set(on && st.ev ? st.ev.split(',') : []), cells = $('bgrid').children, won = on && st.bg && st.bg[pid];
-  $('bingo').classList.toggle('hide', !on || !!(st && (st.survey || st.vote)));
-  const hits = CARD.map(k => k === 'free' || ev.has(k)), lines = BLN.filter(l => l.every(i => hits[i])), inLine = new Set(lines.flat()), key = hits.join('');
-  CARD.forEach((k, i) => cls(cells[i], (k === 'free' ? 'free ' : '') + (hits[i] ? 'hit' : '') + (inLine.has(i) ? ' ln' : '')));
-  if (on && lastHits && key !== lastHits && hits.filter(Boolean).length > lastHits.split('true').length - 1) { buzzz(30); SND.play('pop'); }
-  lastHits = on ? key : '';
-  if (lines.length && on && bsent !== sid && !won) { bsent = sid; keep('replyall_bingo', sid); send('bingo').catch(() => { bsent = ''; }); buzzz([60, 50, 60, 50, 200]); SND.play('chime'); msg.textContent = 'BINGO! Watch the big screen.'; setTimeout(() => { msg.textContent = ''; }, 4000); }
-  $('bingo').classList.toggle('won', !!won);
-  set($('bs2'), won ? 'Bingo #' + won + '. Bonus points are on your score.' : lines.length ? 'Bingo! Sending it to the host...' : 'Squares fill themselves as things happen in the show. One line in any direction wins bonus points.');
-  // hot take
-  const h = on && st.hot; $('hotc').classList.toggle('hide', !h || !!st.vote || !!st.survey);
-  if (h) { set($('hq'), h.q); const tot = h.c[0] + h.c[1], mine = hots[h.i];
-    [0, 1].forEach(i => { const b = $('h' + i), pc = tot ? Math.round(h.c[i] / tot * 100) : 0, html = `${esc(h.o[i])}${mine !== undefined ? `<b>${pc}%</b><i style="width:${pc}%"></i>` : ''}`; if (b.innerHTML !== html) b.innerHTML = html; cls(b, mine === i ? 'on' : ''); }); }
+function showFun() {   // office bingo, side bets and hot takes were switched off after the dry run (2026-12-02); the MVP vote stays
+  const on = joined && st;
   // MVP
   const m = on && st.mvp; $('mvp').classList.toggle('hide', !m || (m.c && !m.c.some(c => c[0] !== pid)));
   if (m && m.w) { set($('mvq'), 'MVP: ' + m.w + '. The room has spoken.'); $('mvpl').innerHTML = ''; }
   else if (m) { set($('mvq'), mvpv ? 'Vote in. Tap another name to change it.' : 'Who carried their team tonight? Tap one.');
     const html = m.c.filter(c => c[0] !== pid).map(c => `<button class="${mvpv === c[0] ? 'on' : ''}" onclick="mvp('${c[0]}')"><span>${AV[c[2]] || ''}</span>${esc(c[1])}</button>`).join(''); if ($('mvpl').innerHTML !== html) $('mvpl').innerHTML = html; }
-  // side bet (audience): open while the board takes guesses
-  const g = on && st.gb, bt = $('bet'); bt.classList.toggle('hide', !(g && st.q && team === 2));
-  if (g && st.q && team === 2) { const names = st.names || DEF, mine = bets.g === g.id ? bets.v : undefined;
-    [0, 1].forEach(i => { const b = $('b' + i); set(b, names[i]); cls(b, mine === i ? 'on' : ''); b.disabled = !g.open; });
-    const br = $('br'), pts = 15 * (g.m || 1);
-    if (g.aw === 0 || g.aw === 1) { cls(br, mine === undefined ? '' : mine === g.aw ? 'win' : 'miss'); set(br, mine === undefined ? names[g.aw] + ' took it.' : mine === g.aw ? 'Called it. +' + pts + ' points.' : 'Wrong call. ' + names[g.aw] + ' took it.'); }
-    else { cls(br, ''); set(br, mine === undefined ? (g.open ? 'Right call pays ' + pts + ' points. Closes at the first reveal.' : 'Bets are closed for this board.') : 'Your money is on ' + names[mine] + '.'); } }
 }
 const esc = x => String(x).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 function bet(i) { const g = st && st.gb; if (!g || !g.open) return; bets = {g: g.id, v: i}; keep('replyall_bet', bets); buzzz(20); SND.play('pop'); showFun(); send('bet', {g: g.id, v: i}).catch(() => {}); }
