@@ -8,61 +8,87 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 html,body{margin:0;height:100%;background:#0b0714;color:#f3eefc;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden;touch-action:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
-.ov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;background:radial-gradient(ellipse at 50% 20%,#2a1250,#0b0714 70%);text-align:center;overflow:auto;touch-action:pan-y}
+.ov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:18px;background:radial-gradient(ellipse at 50% 20%,#2a1250,#0b0714 70%);text-align:center;overflow:auto;touch-action:pan-y}
 .ov.on{display:flex}
 h1{margin:0;font-size:clamp(40px,13vw,72px);letter-spacing:.04em;font-weight:900;font-style:italic;background:linear-gradient(180deg,#ffe76b,#ff7a3d 60%,#ff3d7f);-webkit-background-clip:text;background-clip:text;color:transparent}
-h2{margin:0;font-size:28px}
+h2{margin:0;font-size:26px}
 p{margin:0;color:#b9a9d6;font-size:15px;max-width:420px;line-height:1.4}
-button{font:inherit;color:inherit;border:0;border-radius:14px;background:#2b1b4d;padding:14px 18px;cursor:pointer}
+button{font:inherit;color:inherit;border:0;border-radius:14px;background:#2b1b4d;padding:13px 18px;cursor:pointer}
 button:active{transform:scale(.97)}
-.song{width:min(420px,100%);display:flex;justify-content:space-between;align-items:center;text-align:left;font-size:19px;font-weight:700;border:2px solid #4a2d85}
+.song{width:min(420px,100%);display:flex;justify-content:space-between;align-items:center;text-align:left;font-size:18px;font-weight:700;border:2px solid #4a2d85;padding:11px 16px}
 .song small{display:block;font-weight:400;color:#b9a9d6;font-size:13px}
-.song b{color:#ffe76b;font-size:14px;font-weight:600}
+.song b{color:#ffe76b;font-size:13px;font-weight:600;text-align:right;white-space:nowrap}
 .seg{display:flex;gap:8px}
 .seg button{padding:10px 18px;font-weight:700}
 .seg button.on{background:#ff7a3d;color:#1a0a00}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .small{font-size:14px;padding:10px 14px}
 #pause{position:fixed;top:10px;left:10px;display:none;padding:8px 14px;font-weight:900;background:#2b1b4dcc}
-#big{font-size:54px;font-weight:900;color:#ffe76b}
+#storm{position:fixed;top:54px;left:50%;margin-left:-70px;width:140px;display:none;padding:12px 0;font-weight:900;font-size:20px;letter-spacing:.1em;color:#04222a;background:linear-gradient(180deg,#bff,#3cf);box-shadow:0 0 24px #3cf;animation:pu .5s infinite alternate}
+@keyframes pu{to{box-shadow:0 0 44px #8ff;filter:brightness(1.2)}}
+#big{font-size:46px;font-weight:900;color:#ffe76b;letter-spacing:.08em}
+#dStats{display:grid;grid-template-columns:auto auto;gap:4px 22px;text-align:left;font-size:16px}
+#dStats b{text-align:right;color:#fff}
 input[type=range]{width:min(320px,80vw)}
 #padline{font-size:13px;color:#7fe0a0;min-height:18px}
+#how ul{text-align:left;max-width:420px;margin:0;padding-left:20px;color:#d8cdf0;font-size:15px;line-height:1.45}
+#how li{margin-bottom:7px}
+#how b{color:#ffe76b}
+#tap{width:150px;height:150px;border-radius:50%;font-size:26px;font-weight:900;background:#ff7a3d;color:#1a0a00;display:none}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <button id="pause">II</button>
+<button id="storm">STORM</button>
 
 <div class="ov on" id="menu">
   <h1>RIFFSTORM</h1>
-  <p>Tap the lane when a note reaches the line. Miss and the lead guitar drops out.</p>
   <div class="seg" id="diff"></div>
-  <div id="songs" style="display:flex;flex-direction:column;gap:10px;width:100%;align-items:center"></div>
+  <div id="songs" style="display:flex;flex-direction:column;gap:9px;width:100%;align-items:center"></div>
   <div class="row">
+    <button class="small" id="bHow">How to play</button>
     <button class="small" id="bSet">Sound timing</button>
     <button class="small" id="bPad">Set up guitar</button>
   </div>
   <div id="padline"></div>
 </div>
 
+<div class="ov" id="how">
+  <h2>How to play</h2>
+  <ul>
+    <li><b>Hit</b> the lane as the note crosses the ring. Closer timing scores more: Perfect, Great, OK.</li>
+    <li><b>Long notes</b> have a tail. Keep your finger down to the end of the tail for extra points.</li>
+    <li><b>Chords</b> are two notes side by side. Hit both together.</li>
+    <li><b>Streaks</b> raise your multiplier up to x4. Any miss or stray tap resets it and silences the lead guitar.</li>
+    <li><b>White star notes</b> come in runs. Hit the whole run to charge Storm. At half charge, press STORM (space bar, or Select on a guitar) to double your multiplier.</li>
+    <li><b>The crowd meter</b> on the left rises with hits and falls with misses. On Medium and Hard, an empty meter ends the song.</li>
+    <li><b>Solos</b> pay a bonus for the share of notes you land.</li>
+    <li><b>Guitar:</b> hold the fret, then strum. The highest fret you hold must be the note; chords need exactly those frets.</li>
+  </ul>
+  <button id="bHowOk">Got it</button>
+</div>
+
 <div class="ov" id="paused">
   <h2>Paused</h2>
-  <div class="row"><button id="bResume">Resume</button><button id="bQuit">Quit song</button></div>
+  <div class="row"><button id="bResume">Resume</button><button id="bRestart">Restart</button><button id="bQuit">Quit song</button></div>
 </div>
 
 <div class="ov" id="done">
   <h2 id="dTitle"></h2>
   <div id="big"></div>
-  <p id="dStats"></p>
+  <p id="dLine"></p>
+  <div id="dStats"></div>
   <div class="row"><button id="bAgain">Play again</button><button id="bMenu">Songs</button></div>
 </div>
 
 <div class="ov" id="set">
   <h2>Sound timing</h2>
-  <p>If notes reach the line before you hear the beat (common with Bluetooth headphones or speakers), move this right.</p>
-  <input type="range" id="delay" min="-100" max="400" step="10">
+  <p>If notes reach the ring before you hear the beat (common with Bluetooth headphones or speakers), move this right. Or let the game measure it: press the button, then tap along with the clicks.</p>
+  <input type="range" id="delay" min="-100" max="400" step="5">
   <p id="delayV"></p>
-  <button id="bSetOk">Done</button>
+  <button id="tap">TAP</button>
+  <div class="row"><button class="small" id="bCal">Measure it for me</button><button id="bSetOk">Done</button></div>
 </div>
 
 <div class="ov" id="wiz">
@@ -74,20 +100,26 @@ input[type=range]{width:min(320px,80vw)}
 <script>
 'use strict';
 /* ---------- songs (original, synthesized in the browser) ----------
-   lead: one string per bar, 16 steps. 0-9 = note (two octaves of minor pentatonic), - = hold, . = rest
-   chords: semitone offset of the bass/rhythm root per bar */
+   lead: one string per bar, 16 steps. 0-9 = note (two octaves of the song's five-note scale), - = hold, . = rest
+   ch: semitone offset of the bass/rhythm root per bar.  Parts: I intro, A verse, B chorus, C solo */
+var MINOR = [0,3,5,7,10], MAJOR = [0,2,4,7,9];
 var SONGS = [
- {id:'neon', name:'Neon Overdrive', bpm:128, key:40, order:'IAABABCBB', parts:{
+ {id:'neon', name:'Neon Overdrive', bpm:128, key:40, sc:MINOR, order:'IAABABCBB', parts:{
   I:{d:'rock', ch:[0,0,0,0],  lead:['0...0...3...2...','0...0...4...3...','0...0...3...2...','5---4---3---2---']},
   A:{d:'rock', ch:[0,0,-4,-2],lead:['0.0.3.0.4.3.2.0.','0.0.3.0.5.4.3.2.','1.1.3.1.5.3.2.1.','2.2.4.2.5---4---']},
   B:{d:'four', ch:[0,-4,3,-2],lead:['5---7---6.5.4---','5---4---3.4.5---','6---7---8.7.6---','7---6---5.4.3---']},
   C:{d:'four', ch:[0,0,-2,-2],lead:['5676543456765434','5.7.8.7.5.4.3.4.','4565432345654323','4.6.7.6.9---8---']}}},
- {id:'slow', name:'Slow Burn', bpm:96, key:45, order:'IAABABCB', parts:{
+ {id:'sun', name:'Sunday Driver', bpm:112, key:43, sc:MAJOR, order:'IAABABCBB', parts:{
+  I:{d:'half', ch:[0,0,5,5],  lead:['0...2...3...2...','0...2...3.4.5...','5...4...3...2...','3.2.0.2.3-------']},
+  A:{d:'rock', ch:[0,-3,5,7], lead:['0.2.3...3.2.0...','3.4.5...5.4.3...','2.3.5.3.2.3.5...','4---3---2---....']},
+  B:{d:'four', ch:[5,7,0,-3], lead:['5---6.7.5---3---','6---7.8.6---4---','7.5.7.8.7.5.3.5.','4---3---2-------']},
+  C:{d:'four', ch:[0,5,0,7],  lead:['5.6.7.8.7.6.5.6.','7.8.9.8.7.6.5.3.','5757686879798686','9---7---5-------']}}},
+ {id:'slow', name:'Slow Burn', bpm:96, key:45, sc:MINOR, order:'IAABABCB', parts:{
   I:{d:'half', ch:[0,0,0,0],  lead:['0-------3-------','2-------1-------','0-------3-------','4-------5-------']},
   A:{d:'half', ch:[0,-2,-4,-2],lead:['0...3...4.3.2...','1...2...3.2.1...','0...2...3.2.0...','1...3...4---5---']},
   B:{d:'rock', ch:[-4,-2,0,0],lead:['5...4.3.5...4.3.','6...5.4.6...5.4.','7---5---4.5.7---','5---........4.3.']},
   C:{d:'rock', ch:[-4,-2,0,0],lead:['5.6.7.6.5.4.3.4.','6.7.8.7.6.5.4.5.','9---8---7.8.9---','7.5.4.5.7-------']}}},
- {id:'red', name:'Redline', bpm:150, key:38, order:'IAABAABCBB', parts:{
+ {id:'red', name:'Redline', bpm:150, key:38, sc:MINOR, order:'IAABAABCBB', parts:{
   I:{d:'four', ch:[0,0,0,0],  lead:['0.0.0.0.3.3.2.2.','0.0.0.0.4.4.3.3.','0.0.0.0.3.3.2.2.','5.4.3.2.5.4.3.2.']},
   A:{d:'four', ch:[0,3,5,0],  lead:['0..0..3.0..0..4.','1..1..3.1..1..5.','2..2..4.2..2..6.','5.4.3.2.3---....']},
   B:{d:'rock', ch:[-4,-2,0,0],lead:['5.5.7.5.6.5.4.3.','6.6.8.6.7.6.5.4.','7.7.9.7.8.7.5.4.','5---5---7---5---']},
@@ -98,11 +130,16 @@ var DRUMS = {
  four:{k:'x...x...x...x...',s:'....x.......x...',h:'..x...x...x...x.'},
  half:{k:'x.........x.....',s:'........x.......',h:'x...x...x...x...'}
 };
-var DIFFS = [{n:'Easy',lanes:3,every:4},{n:'Medium',lanes:4,every:2},{n:'Hard',lanes:5,every:1}];
+/* chord: 0 none, 1 on the first beat of chorus/solo bars, 2 on every long chorus/solo note */
+var DIFFS = [{n:'Easy',lanes:3,every:4,ahead:2.0,chord:0,fail:false},
+             {n:'Medium',lanes:4,every:2,ahead:1.7,chord:1,fail:true},
+             {n:'Hard',lanes:5,every:1,ahead:1.4,chord:2,fail:true}];
 var COLORS = ['#3ddc5a','#ff4d4d','#ffd83d','#4d9bff','#ff9a3d'];
 var NAMES = ['GREEN','RED','YELLOW','BLUE','ORANGE'];
-var PENT = [0,3,5,7,10];
-var AHEAD = 1.7, WIN = 0.10, K = 3;
+var SECT = {I:'INTRO', A:'VERSE', B:'CHORUS', C:'SOLO'};
+var RAIL = ['#7a5cc4','#ffd83d','#ff9a3d','#ff4d8d'];
+var GRADES = [{n:'PERFECT',w:0.045,p:100,c:'#8ff'},{n:'GREAT',w:0.08,p:70,c:'#9f9'},{n:'OK',w:0.11,p:40,c:'#ffd83d'}];
+var WIN = 0.11, K = 3;
 
 var $ = function(id){return document.getElementById(id)};
 var LS = function(k,v){try{if(v===undefined)return localStorage.getItem('riff_'+k);localStorage.setItem('riff_'+k,v)}catch(e){return null}};
@@ -113,38 +150,49 @@ var G = window.G = {playing:false, paused:false};
 
 /* ---------- build a song: audio events + note chart ---------- */
 function build(song, df){
-  var sd = 60/song.bpm/4, ev = [], lead = [], t, i;
+  var sd = 60/song.bpm/4, ev = [], lead = [], secs = [], t, i;
   for (i = 4; i >= 1; i--) ev.push({t:-i*4*sd, k:'h', v:1});            // count-in
   song.order.split('').forEach(function(pc, pi){
     var p = song.parts[pc], dr = DRUMS[p.d];
+    secs.push({t:pi*64*sd, name:SECT[pc], pc:pc});
+    if (pi) ev.push({t:pi*64*sd, k:'c'});
     for (var b = 0; b < 4; b++){
-      var bt = (pi*4+b)*16*sd, root = song.key + p.ch[b];
+      var bt = (pi*4+b)*16*sd, root = song.key + p.ch[b], fill = b == 3;
+      if (pc == 'B') ev.push({t:bt, k:'p', m:root+12, d:16*sd});
       for (var s = 0; s < 16; s++){
         t = bt + s*sd;
         if (dr.k[s] == 'x') ev.push({t:t, k:'k'});
-        if (dr.s[s] == 'x') ev.push({t:t, k:'s'});
-        if (dr.h[s] == 'x') ev.push({t:t, k:'h'});
-        if (s % 2 == 0){ ev.push({t:t, k:'b', m:root, d:sd*1.6}); ev.push({t:t, k:'r', m:root+12, d:sd*1.4}); }
+        if (fill && s >= 12) ev.push({t:t, k:'s', v:0.3 + (s-12)*0.1});     // drum fill into the next part
+        else { if (dr.s[s] == 'x') ev.push({t:t, k:'s'}); if (dr.h[s] == 'x') ev.push({t:t, k:'h'}); }
+        if (s % 2 == 0){ ev.push({t:t, k:'b', m:root + (s == 14 ? 7 : 0), d:sd*1.6}); ev.push({t:t, k:'r', m:root+12, d:sd*(pc == 'B' ? 1.9 : 1.2)}); }
         var c = p.lead[b][s];
         if (c >= '0' && c <= '9'){
           var n = 1; while (p.lead[b][s+n] == '-') n++;
-          var ix = +c, m = song.key + 24 + PENT[ix%5] + 12*Math.floor(ix/5);
-          ev.push({t:t, k:'l', m:m, d:n*sd});
-          lead.push({t:t, m:m, step:s});
+          var ix = +c, m = song.key + 24 + song.sc[ix%5] + 12*Math.floor(ix/5);
+          ev.push({t:t, k:'l', m:m, d:n*sd, vib:n >= 4});
+          lead.push({t:t, m:m, step:s, n:n, pi:pi, bar:b, pc:pc});
         }
       }
     }
   });
   var end = song.order.length*64*sd;
-  ev.push({t:end,k:'k'},{t:end,k:'c'},{t:end,k:'b',m:song.key,d:2},{t:end,k:'r',m:song.key+12,d:2},{t:end,k:'l',m:song.key+24,d:2});
+  ev.push({t:end,k:'k'},{t:end,k:'c'},{t:end,k:'b',m:song.key,d:2},{t:end,k:'r',m:song.key+12,d:2},{t:end,k:'l',m:song.key+24,d:2,vib:true},{t:end+0.2,k:'cheer'});
   ev.sort(function(a,b){return a.t-b.t});
-  var kept = lead.filter(function(n){return n.step % df.every == 0}), cnt = {}, lane = {}, seen = 0;
+  var kept = lead.filter(function(n){return n.step % df.every == 0}), cnt = {}, lane = {}, seen = 0, notes = [];
   kept.forEach(function(n){cnt[n.m] = (cnt[n.m]||0) + 1});
   Object.keys(cnt).sort(function(a,b){return a-b}).forEach(function(m){     // low notes left, high notes right, lanes evenly used
     lane[m] = Math.min(df.lanes-1, Math.floor((seen + cnt[m]/2)/kept.length*df.lanes)); seen += cnt[m];
   });
-  var notes = kept.map(function(n){ return {t:n.t, lane:lane[n.m], hit:false, miss:false} });
-  return {ev:ev, notes:notes, end:end+2.5, lead0:4*4*sd+0.6, beat:sd*4};
+  kept.forEach(function(n){
+    var l = lane[n.m], len = n.n >= 3 ? (n.n-1)*sd : 0, star = (n.pi >= 1 && n.bar == 2) ? n.pi : 0, solo = n.pc == 'C';
+    notes.push({t:n.t, lane:l, len:len, star:star, solo:solo});
+    if (len && (n.pc == 'B' || n.pc == 'C') && (df.chord == 2 ? n.step % 8 == 0 : df.chord == 1 && n.step == 0))
+      notes.push({t:n.t, lane:l+2 < df.lanes ? l+2 : l-2, len:len, star:star, solo:solo});
+  });
+  notes.sort(function(a,b){return a.t-b.t || a.lane-b.lane});
+  var phr = {};
+  notes.forEach(function(n){ if (n.star){ phr[n.star] = phr[n.star] || {n:0, hit:0, dead:false}; phr[n.star].n++; } });
+  return {ev:ev, notes:notes, secs:secs, phr:phr, end:end+2.5, lead0:4*4*sd+0.6, beat:sd*4};
 }
 
 /* ---------- audio ---------- */
@@ -154,6 +202,7 @@ function audio(){
   if (navigator.audioSession) navigator.audioSession.type = 'playback';   // iPhone: play even with the silent switch on
   var comp = ctx.createDynamicsCompressor(); comp.connect(ctx.destination);
   var master = ctx.createGain(); master.gain.value = 0.8; master.connect(comp);
+  var ui = ctx.createGain(); ui.gain.value = 0.8; ui.connect(comp);       // timing clicks, not muted with the song
   var curve = new Float32Array(512);
   for (var i = 0; i < 512; i++) curve[i] = Math.tanh((i/256-1)*4);
   function amp(cut, vol){
@@ -163,73 +212,160 @@ function audio(){
   }
   var nb = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = nb.getChannelData(0);
   for (i = 0; i < d.length; i++) d[i] = Math.random()*2-1;
-  bus = {master:master, lead:amp(3500,0.42), rhythm:amp(1400,0.16), noise:nb};
+  bus = {master:master, ui:ui, lead:amp(3500,0.42), rhythm:amp(1400,0.16), noise:nb};
+  var dl = ctx.createDelay(1), fb = ctx.createGain(), wet = ctx.createGain();   // echo on the lead
+  dl.delayTime.value = 0.33; fb.gain.value = 0.3; wet.gain.value = 0.22;
+  bus.lead.out.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(master); bus.echo = dl;
 }
 function hz(m){return 440*Math.pow(2,(m-69)/12)}
-function tone(type, f, t, dur, peak, dest, f2){
+function tone(type, f, t, dur, peak, dest, f2, vib){
   var o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t);
   if (f2) o.frequency.exponentialRampToValueAtTime(f2, t+dur);
+  if (vib){ var l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 5.5; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(18, t+dur*0.6); l.connect(lg); lg.connect(o.detune); l.start(t); l.stop(t+dur+0.02); }
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t+0.005); g.gain.exponentialRampToValueAtTime(0.001, t+dur);
   o.connect(g); g.connect(dest); o.start(t); o.stop(t+dur+0.02);
 }
-function noise(t, dur, peak, type, f){
+function noise(t, dur, peak, type, f, att, dest){
   var s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
-  s.buffer = bus.noise; fl.type = type; fl.frequency.value = f;
-  g.gain.setValueAtTime(peak, t); g.gain.exponentialRampToValueAtTime(0.001, t+dur);
-  s.connect(fl); fl.connect(g); g.connect(bus.master); s.start(t, Math.random()*0.5, dur+0.02);
+  s.buffer = bus.noise; s.loop = true; fl.type = type; fl.frequency.value = f;
+  g.gain.setValueAtTime(att ? 0.001 : peak, t); if (att) g.gain.linearRampToValueAtTime(peak, t+att);
+  g.gain.exponentialRampToValueAtTime(0.001, t+dur);
+  s.connect(fl); fl.connect(g); g.connect(dest || bus.master); s.start(t, Math.random()*0.5); s.stop(t+dur+0.02);
 }
 function play(e, t){
   if (e.k == 'k') tone('sine', 160, t, 0.16, 0.9, bus.master, 45);
-  else if (e.k == 's'){ noise(t, 0.14, 0.5, 'bandpass', 1800); tone('triangle', 200, t, 0.08, 0.3, bus.master); }
+  else if (e.k == 's'){ noise(t, 0.14, e.v || 0.5, 'bandpass', 1800); tone('triangle', 200, t, 0.08, 0.3, bus.master); }
   else if (e.k == 'h') noise(t, 0.04, e.v ? 0.4 : 0.16, 'highpass', 7000);
-  else if (e.k == 'c') noise(t, 1.6, 0.35, 'highpass', 5000);
+  else if (e.k == 'c') noise(t, 1.4, 0.3, 'highpass', 5000);
+  else if (e.k == 'cheer') cheer(t);
   else if (e.k == 'b') tone('sawtooth', hz(e.m), t, e.d, 0.35, bus.master);
+  else if (e.k == 'p'){ [0,7,12].forEach(function(i){ tone('triangle', hz(e.m+i), t, e.d, 0.09, bus.master); }); }
   else if (e.k == 'r'){ tone('sawtooth', hz(e.m), t, e.d, 0.3, bus.rhythm.inp); tone('sawtooth', hz(e.m+7), t, e.d, 0.3, bus.rhythm.inp); }
-  else if (e.k == 'l'){ tone('sawtooth', hz(e.m), t, e.d*1.3+0.12, 0.7, bus.lead.inp); tone('square', hz(e.m)*1.004, t, e.d*1.3+0.12, 0.25, bus.lead.inp); }
+  else if (e.k == 'l'){ tone('sawtooth', hz(e.m), t, e.d*1.3+0.12, 0.7, bus.lead.inp, 0, e.vib); tone('square', hz(e.m)*1.004, t, e.d*1.3+0.12, 0.25, bus.lead.inp, 0, e.vib); }
 }
+function cheer(t){ noise(t, 2.2, 0.22, 'bandpass', 1300, 0.35); noise(t, 1.8, 0.1, 'highpass', 4000, 0.5); }
+function clank(){ var t = ctx.currentTime; noise(t, 0.07, 0.35, 'bandpass', 500); tone('square', 92, t, 0.07, 0.25, bus.master); }
 function leadOn(on){ bus.lead.out.gain.setTargetAtTime(on ? 0.42 : 0, ctx.currentTime, 0.015); }
+function masterVol(v){           // v = 0 fades out; otherwise silence for 0.45 s (so leftovers of the last song are not heard), then on
+  var g = bus.master.gain, t = ctx.currentTime; g.cancelScheduledValues(t);
+  if (v){ g.setValueAtTime(0, t); g.setValueAtTime(v, t + 0.45); } else g.setTargetAtTime(0, t, 0.12);
+}
 
 /* ---------- game ---------- */
 function now(){ return ctx.currentTime - G.t0 - (ctx.outputLatency||0) - delay/1000; }
 function start(song){
-  audio(); ctx.resume();
+  audio(); ctx.resume(); masterVol(0.8);
   var df = DIFFS[diff], b = build(song, df);
-  G = window.G = {playing:true, paused:false, song:song, df:df, ev:b.ev, notes:b.notes, end:b.end, beat:b.beat,
-    t0:ctx.currentTime + b.lead0, ei:0, ni:0, score:0, combo:0, best:0, hits:0, flash:[-9,-9,-9,-9,-9], fx:[], held:[]};
+  bus.echo.delayTime.value = b.beat*0.75;
+  G = window.G = {playing:true, paused:false, song:song, df:df, ev:b.ev, notes:b.notes, secs:b.secs, phr:b.phr, end:b.end, beat:b.beat,
+    ahead:df.ahead, t0:ctx.currentTime + b.lead0, ei:0, ni:0, si:0, score:0, scoreF:0, combo:0, best:0, cnt:[0,0,0,0],
+    rock:0.5, en:0, storm:false, solo:null, soloTot:null, lastT:-9, shake:-9,
+    flash:[-9,-9,-9,-9,-9], bad:[-9,-9,-9,-9,-9], hold:[null,null,null,null,null], td:[0,0,0,0,0], kd:[], held:[], sp:[], pop:[], gr:[]};
+  touch = {};
   leadOn(true); show(null); $('pause').style.display = 'block';
 }
-function mult(){ return Math.min(4, 1 + Math.floor(G.combo/10)); }
-function tryHit(lane){
-  var T = now(), ns = G.notes;
-  for (var i = G.ni; i < ns.length && ns[i].t <= T + WIN; i++){
-    var n = ns[i];
-    if (n.lane == lane && !n.hit && !n.miss && Math.abs(n.t - T) <= WIN){
-      n.hit = true; G.hits++; G.combo++; G.best = Math.max(G.best, G.combo); G.score += 100*mult();
-      G.fx.push({lane:lane, t:T}); leadOn(true); return true;
-    }
+function base(){ return Math.min(4, 1 + Math.floor(G.combo/10)); }
+function mult(){ return base()*(G.storm ? 2 : 1); }
+function down(l){ return G.td[l] > 0 || G.kd[l] || G.held[l]; }
+function pop(txt, c, size){ G.pop.push({txt:txt, c:c||'#fff', size:size||34, t:now()}); }
+function hit(n, T){
+  var d = Math.abs(n.t - T), gi = d <= GRADES[0].w ? 0 : d <= GRADES[1].w ? 1 : 2, gr = GRADES[gi];
+  n.hit = true; G.cnt[gi]++; G.combo++; G.best = Math.max(G.best, G.combo);
+  G.score += gr.p*mult();
+  G.rock = Math.min(1, G.rock + (gi == 0 ? 0.025 : 0.018)*(G.storm ? 2 : 1));
+  G.gr.push({lane:n.lane, txt:gr.n, c:gr.c, t:T});
+  spark(n.lane, n.star ? '#fff' : COLORS[n.lane], 9);
+  if (n.len){ G.hold[n.lane] = n; n.acc = Math.max(T, n.t); }
+  if (n.star){ var p = G.phr[n.star]; p.hit++; if (!p.dead && p.hit == p.n){ G.en = Math.min(1, G.en + 0.25); pop('STORM +25%', '#8ff', 28); } }
+  if (n.solo && G.solo) G.solo.hit++;
+  if ([25,50,100,200,300].indexOf(G.combo) >= 0) pop(G.combo + ' NOTE STREAK', '#ffe76b', 30);
+  leadOn(true);
+}
+function lose(n){               // a note went by
+  n.miss = true; G.cnt[3]++; G.combo = 0; G.rock -= 0.035; G.shake = now(); G.bad[n.lane] = now();
+  if (n.star) G.phr[n.star].dead = true;
+  leadOn(false);
+}
+function stray(){ G.combo = 0; G.rock -= 0.015; clank(); }
+function due(lane, T){           // first open note in reach (in this lane, or any lane when lane < 0)
+  for (var i = G.ni; i < G.notes.length && G.notes[i].t <= T + WIN; i++){
+    var n = G.notes[i];
+    if (!n.hit && !n.miss && Math.abs(n.t - T) <= WIN && (lane < 0 || n.lane == lane)) return n;
   }
-  return false;
+  return null;
 }
-function press(lane){          // direct tap (touch / keyboard)
+function press(lane){            // direct tap (touch / keyboard)
   if (!G.playing || G.paused || lane < 0 || lane >= G.df.lanes) return;
-  G.flash[lane] = now();
-  if (!tryHit(lane)) G.combo = 0;
+  var T = now(), n = due(lane, T); G.flash[lane] = T;
+  if (n) hit(n, T); else { G.bad[lane] = T; stray(); }
 }
-function strum(){              // guitar: strum plays every fret that is held
+function strum(){                // guitar: highest held fret must be the note; a chord needs exactly its frets
   if (!G.playing || G.paused) return;
-  var any = false;
-  for (var l = 0; l < G.df.lanes; l++) if (G.held[l]){ G.flash[l] = now(); if (tryHit(l)) any = true; }
-  if (!any) G.combo = 0;
+  var T = now(), first = due(-1, T), L = G.df.lanes, want = [], have = [], l;
+  for (l = 0; l < L; l++) if (G.held[l] && !G.hold[l]){ have.push(l); G.flash[l] = T; }
+  if (!first) return stray();
+  var grp = G.notes.filter(function(n){ return !n.hit && !n.miss && Math.abs(n.t - first.t) < 0.001 });
+  grp.forEach(function(n){ want.push(n.lane) });
+  var ok = want.length == 1 ? have.length && have[have.length-1] == want[0] : want.join() == have.join();
+  if (ok) grp.forEach(function(n){ hit(n, T) }); else stray();
 }
-function finish(){
-  G.playing = false; $('pause').style.display = 'none';
-  var acc = Math.round(100*G.hits/G.notes.length), key = 'best_'+G.song.id+'_'+diff, old = +(LS(key)||0);
-  if (G.score > old) LS(key, G.score);
-  var stars = acc >= 95 ? 5 : acc >= 85 ? 4 : acc >= 70 ? 3 : acc >= 50 ? 2 : 1;
+function goStorm(){
+  if (!G.playing || G.paused || G.storm || G.en < 0.5) return;
+  G.storm = true; cheer(ctx.currentTime); pop('STORM!', '#8ff', 54);
+}
+function spark(lane, c, n){
+  var p = pt(lane+0.5, 0);
+  for (var i = 0; i < n; i++) G.sp.push({x:p.x, y:p.y, vx:(Math.random()-0.5)*260, vy:-80-Math.random()*260, c:c, t:now()});
+}
+function tick(T){                // once per frame while playing
+  var dt = Math.min(0.1, Math.max(0, T - G.lastT)), i, n, l; G.lastT = T;
+  for (i = G.ni; i < G.notes.length && G.notes[i].t < T - WIN; i++){ n = G.notes[i]; if (!n.hit && !n.miss) lose(n); }
+  while (G.ni < G.notes.length && G.notes[G.ni].t + G.notes[G.ni].len < T - 0.4) G.ni++;
+  for (l = 0; l < 5; l++){       // long notes being held
+    n = G.hold[l]; if (!n) continue;
+    var end = n.t + n.len;
+    if (!down(l) && T < end - 0.08){ n.drop = T; G.hold[l] = null; if (!G.hold.some(Boolean)) leadOn(false); continue; }
+    var t2 = Math.min(T, end);
+    if (t2 > n.acc){ G.scoreF += (t2 - n.acc)/G.beat*50*mult(); n.acc = t2; if (Math.random() < 0.35) spark(l, COLORS[l], 1); }
+    if (T >= end){ G.hold[l] = null; n.done = true; }
+  }
+  if (G.storm){ G.en -= dt/(16*G.beat); if (G.en <= 0){ G.en = 0; G.storm = false; } }
+  $('storm').style.display = (!G.storm && G.en >= 0.5) ? 'block' : 'none';
+  while (G.si < G.secs.length && G.secs[G.si].t <= T - 0.12){    // section changes, solo bonus
+    var s = G.secs[G.si++];
+    endSolo();
+    if (G.si > 1) pop(s.name, s.pc == 'C' ? '#ff4d8d' : '#b9a9d6', s.pc == 'C' ? 46 : 24);
+    if (s.pc == 'C'){ var tot = 0, e = s.t + 16*G.beat; G.notes.forEach(function(n){ if (n.solo && n.t >= s.t - 0.01 && n.t < e - 0.01) tot++ }); G.solo = {hit:0, tot:tot}; G.notes.forEach(function(n){ if (n.solo && n.hit && n.t >= s.t - 0.01 && n.t < e - 0.01) G.solo.hit++ }); }
+  }
+  if (G.rock <= 0 && G.df.fail) return finish(true);
+  G.rock = Math.max(0, G.rock);
+  if (T > G.end) finish(false);
+}
+function endSolo(){
+  if (!G.solo) return;
+  var pc = Math.round(100*G.solo.hit/G.solo.tot), bonus = pc*30;
+  G.score += bonus; G.soloTot = pc; pop('SOLO ' + pc + '%  +' + bonus, '#ff4d8d', 30);
+  if (pc >= 90) cheer(ctx.currentTime);
+  G.solo = null;
+}
+function finish(failed){
+  endSolo();
+  G.playing = false; $('pause').style.display = 'none'; $('storm').style.display = 'none';
+  if (failed) masterVol(0);
+  var c = G.cnt, tot = G.notes.length, sc = G.score + Math.floor(G.scoreF);
+  var perf = Math.round(100*(c[0] + c[1]*0.7 + c[2]*0.4)/tot), fc = !failed && c[3] == 0;
+  var stars = failed ? 0 : perf >= 90 ? 5 : perf >= 78 ? 4 : perf >= 62 ? 3 : perf >= 45 ? 2 : 1;
+  var key = 'rec_'+G.song.id+'_'+diff, old = {}; try { old = JSON.parse(LS(key)) || {} } catch(e){}
+  var isBest = !failed && sc > (old.s||0);
+  if (!failed) LS(key, JSON.stringify({s:Math.max(sc, old.s||0), st:Math.max(stars, old.st||0), fc:fc || !!old.fc}));
   $('dTitle').textContent = G.song.name + ' - ' + G.df.n;
-  $('big').textContent = '*****'.slice(0, stars) + '-----'.slice(stars);
-  $('dStats').innerHTML = 'Score <b>' + G.score + '</b>' + (G.score > old ? ' (new best)' : '') + '<br>Notes hit ' + G.hits + ' of ' + G.notes.length + ' (' + acc + '%)<br>Longest streak ' + G.best;
+  $('big').textContent = failed ? 'BOOED OFF' : '*****'.slice(0, stars) + '-----'.slice(stars);
+  $('dLine').textContent = failed ? 'The crowd walked out ' + Math.round(100*Math.max(0, now())/G.end) + '% of the way through. Easy has no crowd limit.'
+    : fc ? 'FULL COMBO. Not one note missed.' : isBest ? 'New best score.' : '';
+  var rows = [['Score', sc], ['Perfect', c[0]], ['Great', c[1]], ['OK', c[2]], ['Missed', c[3]], ['Longest streak', G.best], ['Timing quality', perf + '%']];
+  if (G.soloTot !== null) rows.push(['Solo', G.soloTot + '%']);
+  $('dStats').innerHTML = rows.map(function(r){ return '<span>' + r[0] + '</span><b>' + r[1] + '</b>' }).join('');
   show('done');
 }
 function pause(){ if (G.playing && !G.paused){ G.paused = true; ctx.suspend(); show('paused'); } }
@@ -239,54 +375,109 @@ function resize(){
   var r = Math.min(2, window.devicePixelRatio||1);
   W = innerWidth; H = innerHeight; cv.width = W*r; cv.height = H*r; g2.setTransform(r,0,0,r,0,0);
 }
-function pt(pos, d){            // pos: 0..lanes across the highway, d: seconds until the note is due
+function pt(pos, d){             // pos: 0..lanes across the highway, d: seconds until the note is due
   var L = G.df.lanes, hw = Math.min(W, 520)/2, sy = H*0.76, vy = H*0.06;
-  var s = 1/(1 + K*Math.max(d, -0.12)/AHEAD);
+  var s = 1/(1 + K*Math.max(d, -0.12)/G.ahead);
   return {x: W/2 + (pos/L*2 - 1)*hw*s, y: vy + (sy - vy)*s, s: s, lw: hw*2/L*s};
 }
+function ell(x, y, rx, ry){ g2.beginPath(); g2.ellipse(x, y, rx, ry, 0, 0, 7); }
+function quad(a, b, c, d){ g2.beginPath(); g2.moveTo(a.x,a.y); g2.lineTo(b.x,b.y); g2.lineTo(c.x,c.y); g2.lineTo(d.x,d.y); g2.closePath(); }
 function draw(T){
-  var L = G.df.lanes, i, a, b, p;
-  g2.fillStyle = '#0b0714'; g2.fillRect(0,0,W,H);
-  var gr = g2.createLinearGradient(0, H*0.2, 0, H);
-  gr.addColorStop(0, '#1a0f33'); gr.addColorStop(1, '#2a1650');
-  a = pt(0, AHEAD); b = pt(L, AHEAD); var c = pt(L, -0.12), d = pt(0, -0.12);
-  g2.fillStyle = gr; g2.beginPath(); g2.moveTo(a.x,a.y); g2.lineTo(b.x,b.y); g2.lineTo(c.x,c.y); g2.lineTo(d.x,d.y); g2.fill();
-  g2.strokeStyle = '#5a3d99'; g2.lineWidth = 1;                         // beat lines
-  for (var bt = Math.ceil(T/G.beat)*G.beat; bt < T + AHEAD; bt += G.beat){
-    a = pt(0, bt-T); b = pt(L, bt-T); g2.globalAlpha = 0.5*a.s; g2.beginPath(); g2.moveTo(a.x,a.y); g2.lineTo(b.x,b.y); g2.stroke();
+  var L = G.df.lanes, A = G.ahead, i, a, b, p, n;
+  var ph = 1 - (((T/G.beat) % 1) + 1) % 1, st = G.storm;
+  g2.save();
+  if (T - G.shake < 0.15) g2.translate((Math.random()-0.5)*8, (Math.random()-0.5)*8);
+  g2.fillStyle = st ? '#04121c' : '#0b0714'; g2.fillRect(-9,-9,W+18,H+18);
+  g2.globalCompositeOperation = 'lighter';                              // stage lights, brighter as the crowd warms up
+  for (i = 0; i < 5; i++){
+    var ang = Math.sin(T*0.5 + i*1.7)*0.5, x0 = W*(0.1 + i*0.2), len = H*0.75;
+    g2.globalAlpha = (0.03 + 0.12*G.rock)*(0.6 + 0.4*ph);
+    g2.fillStyle = st ? '#5cf' : COLORS[i];
+    g2.beginPath(); g2.moveTo(x0, -10); g2.lineTo(x0 + Math.sin(ang-0.09)*len, Math.cos(ang-0.09)*len); g2.lineTo(x0 + Math.sin(ang+0.09)*len, Math.cos(ang+0.09)*len); g2.fill();
   }
-  g2.globalAlpha = 1; g2.strokeStyle = '#7a5cc4'; g2.lineWidth = 2;      // lane lines
-  for (i = 0; i <= L; i++){ a = pt(i, AHEAD); b = pt(i, -0.12); g2.beginPath(); g2.moveTo(a.x,a.y); g2.lineTo(b.x,b.y); g2.stroke(); }
+  g2.globalCompositeOperation = 'source-over'; g2.globalAlpha = 1;
+  var gr = g2.createLinearGradient(0, H*0.2, 0, H);                     // highway
+  gr.addColorStop(0, st ? '#0c2a3d' : '#1a0f33'); gr.addColorStop(1, st ? '#12506a' : '#2a1650');
+  g2.fillStyle = gr; quad(pt(0,A), pt(L,A), pt(L,-0.12), pt(0,-0.12)); g2.fill();
+  g2.strokeStyle = st ? '#4fd' : '#5a3d99';                             // beat and bar lines
+  for (var bi = Math.ceil(T/G.beat); bi*G.beat < T + A; bi++){
+    a = pt(0, bi*G.beat-T); b = pt(L, bi*G.beat-T); g2.lineWidth = bi % 4 == 0 ? 3 : 1; g2.globalAlpha = (bi % 4 == 0 ? 0.8 : 0.45)*a.s;
+    g2.beginPath(); g2.moveTo(a.x,a.y); g2.lineTo(b.x,b.y); g2.stroke();
+  }
+  g2.globalAlpha = 1; g2.strokeStyle = st ? '#2a8aa8' : '#4a3585'; g2.lineWidth = 1.5;
+  for (i = 1; i < L; i++){ a = pt(i, A); b = pt(i, -0.12); g2.beginPath(); g2.moveTo(a.x,a.y); g2.lineTo(b.x,b.y); g2.stroke(); }
+  var rc = st ? '#8ff' : RAIL[base()-1];                                // side rails show the multiplier
+  [0, L].forEach(function(e){
+    a = pt(e, A); b = pt(e, -0.12);
+    g2.strokeStyle = rc; g2.globalAlpha = 0.25 + 0.2*ph; g2.lineWidth = 12; g2.beginPath(); g2.moveTo(a.x,a.y); g2.lineTo(b.x,b.y); g2.stroke();
+    g2.globalAlpha = 1; g2.lineWidth = 3; g2.beginPath(); g2.moveTo(a.x,a.y); g2.lineTo(b.x,b.y); g2.stroke();
+  });
   for (i = 0; i < L; i++){                                             // targets on the strike line
-    p = pt(i+0.5, 0); var on = T - G.flash[i] < 0.12 || G.held[i];
-    g2.lineWidth = 4; g2.strokeStyle = COLORS[i]; g2.fillStyle = on ? COLORS[i] : '#0b0714';
-    g2.beginPath(); g2.ellipse(p.x, p.y, p.lw*0.40, p.lw*0.20, 0, 0, 7); g2.fill(); g2.stroke();
+    p = pt(i+0.5, 0); var on = T - G.flash[i] < 0.12 || down(i), bad = T - G.bad[i] < 0.18;
+    g2.lineWidth = 4; g2.strokeStyle = bad ? '#f33' : COLORS[i]; g2.fillStyle = G.hold[i] ? '#fff' : on ? COLORS[i] : '#0b0714';
+    ell(p.x, p.y, p.lw*0.40, p.lw*0.20); g2.fill(); g2.stroke();
   }
   for (i = G.notes.length-1; i >= G.ni; i--){                          // notes, far ones first
-    var n = G.notes[i], dt = n.t - T;
-    if (n.hit || dt > AHEAD) continue;
-    p = pt(n.lane+0.5, dt);
-    g2.fillStyle = n.miss ? '#4a4460' : COLORS[n.lane];
-    g2.beginPath(); g2.ellipse(p.x, p.y, p.lw*0.36, p.lw*0.18, 0, 0, 7); g2.fill();
-    g2.fillStyle = n.miss ? '#6a6480' : '#fff';
-    g2.beginPath(); g2.ellipse(p.x, p.y - p.lw*0.03, p.lw*0.16, p.lw*0.07, 0, 0, 7); g2.fill();
+    n = G.notes[i]; var dt = n.t - T;
+    if (dt > A || n.done || (n.hit && !n.len)) continue;
+    var holding = G.hold[n.lane] === n, dead = n.miss || n.drop !== undefined;
+    var col = dead ? '#4a4460' : COLORS[n.lane];
+    if (n.len){                                                         // tail of a long note
+      var d1 = Math.max(-0.12, (holding ? T : n.drop !== undefined ? n.drop : n.t) - T), d2 = Math.min(A, n.t + n.len - T);
+      if (d2 > d1){
+        var tw = holding ? 0.16 : 0.10;
+        g2.fillStyle = col; g2.globalAlpha = dead ? 0.5 : 0.9;
+        quad(pt(n.lane+0.5-tw, d1), pt(n.lane+0.5+tw, d1), pt(n.lane+0.5+tw, d2), pt(n.lane+0.5-tw, d2)); g2.fill();
+        if (holding){ g2.fillStyle = '#fff'; g2.globalAlpha = 0.5 + 0.5*Math.random(); quad(pt(n.lane+0.47, d1), pt(n.lane+0.53, d1), pt(n.lane+0.53, d2), pt(n.lane+0.47, d2)); g2.fill(); }
+        g2.globalAlpha = 1;
+      }
+    }
+    if (n.hit) continue;
+    p = pt(n.lane+0.5, dt); var rx = p.lw*0.36, ry = p.lw*0.18;
+    g2.fillStyle = '#000'; g2.globalAlpha = 0.5; ell(p.x, p.y + ry*0.35, rx, ry); g2.fill(); g2.globalAlpha = 1;
+    if (n.star && !dead){                                              // star note: white body, coloured ring
+      g2.fillStyle = '#fff'; ell(p.x, p.y, rx*(1.05 + 0.08*ph), ry*(1.05 + 0.08*ph)); g2.fill();
+      g2.strokeStyle = col; g2.lineWidth = Math.max(2, rx*0.22); ell(p.x, p.y, rx*0.62, ry*0.62); g2.stroke();
+    } else {
+      g2.fillStyle = col; ell(p.x, p.y, rx, ry); g2.fill();
+      g2.fillStyle = dead ? '#6a6480' : '#fff'; ell(p.x, p.y - ry*0.15, rx*0.45, ry*0.4); g2.fill();
+    }
   }
-  G.fx = G.fx.filter(function(f){ return T - f.t < 0.25 });            // hit bursts
-  G.fx.forEach(function(f){
-    var q = (T - f.t)/0.25; p = pt(f.lane+0.5, 0);
-    g2.globalAlpha = 1-q; g2.strokeStyle = '#fff'; g2.lineWidth = 5;
-    g2.beginPath(); g2.ellipse(p.x, p.y, p.lw*(0.4+q*0.5), p.lw*(0.2+q*0.3), 0, 0, 7); g2.stroke();
+  G.sp = G.sp.filter(function(s){ return T - s.t < 0.45 }).slice(-120);  // sparks
+  G.sp.forEach(function(s){
+    var q = T - s.t; g2.globalAlpha = 1 - q/0.45; g2.fillStyle = s.c;
+    g2.fillRect(s.x + s.vx*q - 2, s.y + s.vy*q + 500*q*q - 2, 4, 4);
   });
-  g2.globalAlpha = 1; g2.fillStyle = '#f3eefc'; g2.textAlign = 'right'; g2.font = '700 22px system-ui';
-  g2.fillText(G.score, W-14, 34);
+  G.gr = G.gr.filter(function(f){ return T - f.t < 0.45 });            // timing grade above each lane
+  g2.textAlign = 'center'; g2.font = '800 ' + Math.round(Math.min(15, W/L*0.2)) + 'px system-ui';
+  G.gr.forEach(function(f){ var q = (T - f.t)/0.45; p = pt(f.lane+0.5, 0); g2.globalAlpha = 1-q; g2.fillStyle = f.c; g2.fillText(f.txt, p.x, p.y - p.lw*0.3 - q*26); });
+  G.pop = G.pop.filter(function(f){ return T - f.t < 1.3 });           // banners
+  G.pop.forEach(function(f, j){ var q = (T - f.t)/1.3; g2.globalAlpha = q < 0.8 ? 1 : (1-q)*5; g2.fillStyle = f.c; g2.font = '900 italic ' + f.size + 'px system-ui'; g2.fillText(f.txt, W/2, H*0.3 - q*30 + j*40); });
+  g2.globalAlpha = 1;
+  if (G.df.fail && G.rock < 0.25){ g2.fillStyle = 'rgba(255,0,0,' + (0.08 + 0.14*ph) + ')'; g2.fillRect(0,0,W,H); }
+  g2.restore();
+  /* HUD */
+  var sc = G.score + Math.floor(G.scoreF), m = mult();
+  g2.fillStyle = '#f3eefc'; g2.textAlign = 'right'; g2.font = '700 22px system-ui'; g2.fillText(sc, W-14, 34);
+  g2.fillStyle = st ? '#8ff' : RAIL[base()-1]; g2.font = '900 italic 30px system-ui'; g2.fillText('x' + m, W-14, 68);
+  for (i = 0; i < 10; i++){ g2.fillStyle = base() == 4 || i < G.combo % 10 ? (st ? '#8ff' : RAIL[base()-1]) : '#3a2a60'; g2.fillRect(W - 14 - (10-i)*7, 76, 5, 5); }
   g2.textAlign = 'center';
-  if (G.combo >= 5){ g2.font = '800 20px system-ui'; g2.fillStyle = '#ffe76b'; g2.fillText(G.combo + ' streak   x' + mult(), W/2, 34); }
+  if (G.combo >= 5){ g2.font = '800 18px system-ui'; g2.fillStyle = '#ffe76b'; g2.fillText(G.combo + ' streak', W/2, 34); }
+  meter(10, G.rock, G.rock < 0.25 ? '#f44' : G.rock < 0.6 ? '#ffd83d' : '#3ddc5a', 'CROWD', -1);
+  meter(W - 20, G.en, st ? '#fff' : '#3cf', 'STORM', 0.5);
   g2.fillStyle = '#ff7a3d'; g2.fillRect(0, 0, W*Math.max(0, Math.min(1, T/G.end)), 4);
   if (T < 0){ g2.fillStyle = '#f3eefc'; g2.font = '900 64px system-ui'; var cd = Math.ceil(-T/G.beat); g2.fillText(cd > 4 ? 'READY' : cd, W/2, H*0.45); }
 }
+function meter(x, v, c, label, mark){
+  var y = H*0.2, h = H*0.26;
+  g2.fillStyle = '#1c1233'; g2.fillRect(x, y, 10, h);
+  g2.fillStyle = c; g2.fillRect(x, y + h*(1-v), 10, h*v);
+  if (mark > 0){ g2.fillStyle = '#fff'; g2.fillRect(x-2, y + h*(1-mark), 14, 2); }
+  g2.save(); g2.translate(x + 5, y + h + 8); g2.rotate(Math.PI/2); g2.textAlign = 'left'; g2.font = '700 10px system-ui'; g2.fillStyle = '#b9a9d6'; g2.fillText(label, 0, 3); g2.restore();
+}
 
 /* ---------- guitar / gamepad ---------- */
-var DEF = [{b:0},{b:1},{b:3},{b:2},{b:4},{b:13},{b:12}];   // usual guitar layout: 5 frets, strum down, strum up
+var DEF = [{b:0},{b:1},{b:3},{b:2},{b:4},{b:13},{b:12},{b:8}];   // usual guitar layout: 5 frets, strum down, strum up, Select
 var map = null, wiz = null, padPrev = [];
 try { map = JSON.parse(LS('pad')) } catch(e){}
 function pad(){ var ps = navigator.getGamepads ? navigator.getGamepads() : []; for (var i = 0; i < ps.length; i++) if (ps[i]) return ps[i]; return null; }
@@ -298,14 +489,14 @@ function poll(){
   if (G.playing){
     for (var l = 0; l < 5; l++) G.held[l] = st[l];
     if ((st[5] && !padPrev[5]) || (st[6] && !padPrev[6])) strum();
+    if (st[7] && !padPrev[7]) goStorm();
   }
   padPrev = st;
 }
-var WIZ = NAMES.map(function(n, i){ return 'Press the ' + n + ' button (lane ' + (i+1) + ')' }).concat(['Strum DOWN', 'Strum UP']);
+var WIZ = NAMES.map(function(n, i){ return 'Press the ' + n + ' button (lane ' + (i+1) + ')' }).concat(['Strum DOWN', 'Strum UP', 'Press the button you want for STORM (Select works well). Skip if there is none.']);
 function wizStep(){
-  var gp = pad();
   if (wiz.i >= WIZ.length){ map = wiz.m; LS('pad', JSON.stringify(map)); wiz = null; show('menu'); return; }
-  $('wizT').textContent = gp ? WIZ[wiz.i] : 'No guitar found yet. Plug it in or pair it, then press any button on it.';
+  $('wizT').textContent = pad() ? WIZ[wiz.i] : 'No guitar found yet. Plug it in or pair it, then press any button on it.';
   wiz.wait = true;
 }
 function wizPoll(gp){
@@ -320,26 +511,43 @@ function wizPoll(gp){
 function padLine(){ var gp = pad(); $('padline').textContent = gp ? 'Guitar connected: ' + gp.id.slice(0, 40) + (map ? '' : ' (standard layout)') : ''; }
 addEventListener('gamepadconnected', padLine); addEventListener('gamepaddisconnected', padLine);
 
+/* ---------- measure sound delay by tapping along ---------- */
+var cal = null;
+function calStart(){
+  audio(); ctx.resume();
+  cal = {t0:ctx.currentTime + 1, taps:[]};
+  for (var i = 0; i < 12; i++) noise(cal.t0 + i*0.5, 0.05, 0.6, 'highpass', 3000, 0, bus.ui);
+  $('tap').style.display = 'block'; $('delayV').textContent = 'Tap the button on every click...';
+}
+function calTap(){
+  if (!cal) return;
+  var d = (ctx.currentTime - (ctx.outputLatency||0) - cal.t0 + 5) % 0.5; if (d > 0.25) d -= 0.5;
+  if (ctx.currentTime > cal.t0 - 0.25) cal.taps.push(d);
+}
+function calPoll(){
+  if (!cal || ctx.currentTime < cal.t0 + 12*0.5) return;
+  var t = cal.taps.slice(2).sort(function(a,b){return a-b}); cal = null; $('tap').style.display = 'none';
+  if (t.length < 6){ $('delayV').textContent = 'Not enough taps. Try again.'; return; }
+  setDelay(Math.max(-100, Math.min(400, Math.round(t[Math.floor(t.length/2)]*200)*5)));
+}
+function setDelay(v){ delay = v; LS('delay', v); $('delay').value = v; $('delayV').textContent = v + ' ms'; }
+
 /* ---------- loop ---------- */
 function frame(){
-  poll();
+  poll(); calPoll();
   if (G.playing && !G.paused){
     var T = now(), ct = ctx.currentTime;
     while (G.ei < G.ev.length && G.t0 + G.ev[G.ei].t < ct + 0.4){ var e = G.ev[G.ei++]; play(e, Math.max(ct, G.t0 + e.t)); }
-    for (var i = G.ni; i < G.notes.length && G.notes[i].t < T - WIN; i++){
-      var n = G.notes[i];
-      if (!n.hit && !n.miss){ n.miss = true; G.combo = 0; leadOn(false); }
-    }
-    while (G.ni < G.notes.length && G.notes[G.ni].t < T - 0.4) G.ni++;
-    draw(T);
-    if (T > G.end) finish();
+    tick(T);
+    if (G.playing) draw(T);
   }
   requestAnimationFrame(frame);
 }
 
 /* ---------- menus + input ---------- */
+var touch = {};
 function show(id){
-  ['menu','paused','done','set','wiz'].forEach(function(x){ $(x).classList.toggle('on', x == id) });
+  ['menu','paused','done','set','wiz','how'].forEach(function(x){ $(x).classList.toggle('on', x == id) });
   if (id == 'menu') menu();
 }
 function menu(){
@@ -349,31 +557,44 @@ function menu(){
     b.onclick = function(){ diff = i; LS('diff', i); menu(); }; $('diff').appendChild(b);
   });
   SONGS.forEach(function(s){
-    var b = document.createElement('button'), best = LS('best_'+s.id+'_'+diff); b.className = 'song';
-    b.innerHTML = '<span>' + s.name + '<small>' + s.bpm + ' bpm</small></span><b>' + (best ? 'Best ' + best : 'Play') + '</b>';
+    var b = document.createElement('button'), r = null; try { r = JSON.parse(LS('rec_'+s.id+'_'+diff)) } catch(e){}
+    b.className = 'song';
+    b.innerHTML = '<span>' + s.name + '<small>' + s.bpm + ' bpm</small></span><b>' + (r ? '*****'.slice(0, r.st) + (r.fc ? ' FC' : '') + '<br>' + r.s : 'Play') + '</b>';
     b.onclick = function(){ start(s) }; $('songs').appendChild(b);
   });
   padLine();
 }
 cv.addEventListener('pointerdown', function(e){
-  if (!G.playing) return;
-  var hw = Math.min(W, 520)/2;
-  press(Math.floor((e.clientX - (W/2 - hw))/(hw*2)*G.df.lanes));
+  if (!G.playing || G.paused) return;
+  var hw = Math.min(W, 520)/2, l = Math.floor((e.clientX - (W/2 - hw))/(hw*2)*G.df.lanes);
+  if (l < 0 || l >= G.df.lanes) return;
+  touch[e.pointerId] = l; G.td[l]++; press(l);
 });
+function up(e){ var l = touch[e.pointerId]; if (l !== undefined){ delete touch[e.pointerId]; if (G.td) G.td[l] = Math.max(0, G.td[l]-1); } }
+addEventListener('pointerup', up); addEventListener('pointercancel', up);
+function key(e){ var i = '12345'.indexOf(e.key); return i >= 0 ? i : 'asdfg'.indexOf(e.key.toLowerCase()); }
 addEventListener('keydown', function(e){
   if (e.repeat) return;
-  var i = '12345'.indexOf(e.key); if (i < 0) i = 'asdfg'.indexOf(e.key.toLowerCase());
-  if (i >= 0) press(i);
+  var i = key(e); if (i >= 0 && G.kd){ G.kd[i] = true; press(i); }
+  if (e.key == ' '){ e.preventDefault(); goStorm(); }
   if (e.key == 'Escape') pause();
 });
+addEventListener('keyup', function(e){ var i = key(e); if (i >= 0 && G.kd) G.kd[i] = false; });
+function quit(){ G.playing = false; ctx.resume(); masterVol(0); $('pause').style.display = 'none'; $('storm').style.display = 'none'; }
 $('pause').onclick = pause;
+$('storm').onclick = goStorm;
 $('bResume').onclick = function(){ G.paused = false; ctx.resume(); show(null); };
-$('bQuit').onclick = function(){ G.playing = false; ctx.resume(); leadOn(false); $('pause').style.display = 'none'; show('menu'); };
+$('bRestart').onclick = function(){ quit(); start(G.song); };
+$('bQuit').onclick = function(){ quit(); show('menu'); };
 $('bAgain').onclick = function(){ start(G.song) };
 $('bMenu').onclick = function(){ show('menu') };
-$('bSet').onclick = function(){ $('delay').value = delay; $('delay').oninput(); show('set'); };
-$('delay').oninput = function(){ delay = +this.value; LS('delay', delay); $('delayV').textContent = delay + ' ms'; };
-$('bSetOk').onclick = function(){ show('menu') };
+$('bHow').onclick = function(){ show('how') };
+$('bHowOk').onclick = function(){ show('menu') };
+$('bSet').onclick = function(){ setDelay(delay); show('set'); };
+$('delay').oninput = function(){ setDelay(+this.value) };
+$('bCal').onclick = calStart;
+$('tap').addEventListener('pointerdown', calTap);
+$('bSetOk').onclick = function(){ cal = null; $('tap').style.display = 'none'; show('menu'); };
 $('bPad').onclick = function(){ wiz = {i:0, m:[]}; show('wiz'); wizStep(); };
 $('bWizSkip').onclick = function(){ if (wiz){ wiz.m[wiz.i] = null; wiz.i++; wizStep(); } };
 $('bWizX').onclick = function(){ wiz = null; show('menu'); };
