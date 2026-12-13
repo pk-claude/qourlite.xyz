@@ -15,6 +15,11 @@
   },
   "redirects": [
     {
+      "source": "/riff",
+      "destination": "/riff/",
+      "permanent": false
+    },
+    {
       "source": "/building",
       "destination": "/building/",
       "permanent": false
