@@ -41,8 +41,11 @@ function nextUnlock(){
   SONGS.forEach(function(s){ var n = SONG_LV[s.id] || 1; if (n > l && !songOpen(s) && (!best || n < best[0])) best = [n, s.name]; });
   if (GIG_LV > l && (!best || GIG_LV < best[0])) best = [GIG_LV, 'Tonight\'s Gig'];
   var nr = RANKS.filter(function(r){ return r[0] > l })[0];
-  return best ? 'Level ' + best[0] + ' unlocks ' + best[1] + '.' : nr ? 'Next rank: ' + nr[1] + ' at level ' + nr[0] + '.' : 'Top rank reached.';
+  return best ? best[1] + ' opens at level ' + best[0] + ': ' + fmt(lvXp(best[0]) - C.x) + ' XP to go.' : nr ? 'Next rank: ' + nr[1] + ' at level ' + nr[0] + ': ' + fmt(lvXp(nr[0]) - C.x) + ' XP to go.' : 'Top rank reached.';
 }
+function toNext(x){ var l = lvOf(x); return l >= MAX_LV ? 'max level' : fmt(lvXp(l+1) - x) + ' XP to level ' + (l+1); }
+var EARN = [['Finish a song', '30'], ['Each star you earn', '20'], ['Play on Medium / Hard', '20 / 40'], ['Full combo', '40'], ['New personal best', '25'],
+  ['Beat your own best / a crewmate', '20 / 50'], ['Each daily goal (all three: +150)', '100'], ['Each badge', '50']];
 
 /* called once per finished run. r: {stars, fc, failed, perf (count), streak, storms, score, best (new personal best), won, rivalIsCrew, diff, daily}
    returns what to show on the results screen */
@@ -82,13 +85,20 @@ function career(r){
 function badgeDare(){ if (!C.a.dare){ C.a.dare = 1; C.x += 50; saveCar(); saveMe(); toast('Badge earned: Gauntlet. +50 XP'); } }
 
 function hex(l){ return '<i class="hex">' + l + '</i>'; }
-function xpBar(x){ var l = lvOf(x); return '<div class="xp"><u style="width:' + Math.round(100*lvBar(x)) + '%"></u></div><small>' + (l >= MAX_LV ? 'Max level' : fmt(x - lvXp(l)) + ' / ' + fmt(lvXp(l+1) - lvXp(l)) + ' XP to level ' + (l+1)) + '</small>'; }
+function xpBar(x){ var l = lvOf(x); return '<div class="xp"><u style="width:' + Math.round(100*lvBar(x)) + '%"></u></div><small>' + (l >= MAX_LV ? 'Max level' : fmt(x) + ' XP | ' + toNext(x)) + '</small>'; }
 function renderCareer(){
   var l = lvOf(C.x), h = '<div class="pass big">' + hex(l) + '<div style="flex:1"><b>' + rankOf(C.x) + '</b>' + xpBar(C.x) + '</div></div>';
-  h += '<p class="hint">' + esc(nextUnlock()) + '</p><div class="tape">TODAY\'S GOALS</div>';
+  h += '<div class="tape">WHAT OPENS NEXT</div>';
+  var road = SONGS.map(function(s){ return [SONG_LV[s.id] || 1, s.name] }).concat([[GIG_LV, 'Tonight\'s Gig']], RANKS.map(function(r){ return [r[0], 'Rank: ' + r[1]] }))
+    .filter(function(r){ return r[0] > l }).sort(function(a, b){ return a[0] - b[0] }).slice(0, 3);
+  road.forEach(function(r){ h += '<div class="line"><span>' + esc(r[1]) + '</span><em>LEVEL ' + r[0] + ' | ' + fmt(lvXp(r[0]) - C.x) + ' XP</em></div>'; });
+  if (!road.length) h += '<p class="hint">Everything is open.</p>';
+  h += '<p class="hint">You level up by earning XP. Every run pays, a good run pays more.</p><div class="tape">TODAY\'S GOALS</div>';
   todays().forEach(function(g, i){ var v = C.g[1][i], done = v >= g.n;
     h += '<div class="line' + (done ? ' done' : '') + '"><span>' + esc(g.t) + '<div class="xp"><u style="width:' + Math.round(100*v/g.n) + '%"></u></div></span><em>' + (done ? 'DONE' : '+100 XP') + '</em></div>'; });
   h += '<p class="hint">' + (C.g[2] ? 'All three done. New goals tomorrow.' : 'Finish all three for a 150 XP bonus. New goals every day.') + '</p>';
+  h += '<div class="tape">HOW TO EARN XP</div>';
+  EARN.forEach(function(e){ h += '<div class="line"><span>' + e[0] + '</span><em>+' + e[1] + '</em></div>'; });
   var n = BADGES.filter(function(b){ return C.a[b[0]] }).length;
   h += '<div class="tape">BADGES ' + n + ' / ' + BADGES.length + '</div><div class="badges">';
   BADGES.forEach(function(b, i){ h += '<button class="bdg' + (C.a[b[0]] ? ' on' : '') + '" data-i="' + i + '"><i></i>' + esc(b[1]) + '</button>'; });

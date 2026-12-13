@@ -403,8 +403,27 @@ function build(song, df, mirror){
       }
     }
   });
-  var end = song.order.length*64*sd;
-  ev.push({t:end,k:'k'},{t:end,k:'c'},{t:end,k:'b',m:song.key,d:2},{t:end,k:'r',m:song.key+12,d:2},{t:end,k:'l',m:song.key+24,d:2,vib:true},{t:end+0.2,k:'cheer'});
+  /* outro: every song lands the same way. Bar 1: the band stops on four hits under the dominant while the lead walks down the scale
+     and the snare rolls up; bar 2: everyone lands on the home chord and the last note is held; then one final hit. */
+  var o0 = song.order.length*64*sd, np = song.order.length, pw = kit.rhy == 'chug' || !kit.rhy;
+  secs.push({t:o0, name:'FINALE', pc:'O'}); ev.push({t:o0, k:'c'});
+  for (i = 0; i < 4; i++){
+    t = o0 + i*4*sd; var ix = 4 - i;
+    ev.push({t:t, k:'k'}, {t:t, k:'b', m:song.key + 7, d:sd*2.4}, {t:t, k:'p', m:song.key + 19, th:7, d:sd*3});
+    if (pw) ev.push({t:t, k:'r', m:song.key + 19, d:sd*2});
+    ev.push({t:t, k:'l', m:note(ix), d:3*sd}, {t:t, k:'l2', m:note(ix + 2), d:3*sd});
+    lead.push({t:t, m:note(ix), step:i*4, n:1, pi:np, bar:0, pc:'O'});
+  }
+  for (i = 8; i < 16; i++) ev.push({t:o0 + i*sd, k:'s', v:0.2 + (i-8)*0.05});
+  t = o0 + 16*sd;
+  ev.push({t:t, k:'k'}, {t:t, k:'c'}, {t:t, k:'b', m:song.key, d:14*sd}, {t:t, k:'p', m:song.key + 12, th:third, d:15*sd},
+    {t:t, k:'l', m:note(0) + 12, d:12*sd, vib:true}, {t:t, k:'l2', m:note(0) + 12 + third, d:12*sd, vib:true});
+  if (pw) ev.push({t:t, k:'r', m:song.key + 12, d:14*sd});
+  lead.push({t:t, m:note(0) + 12, step:0, n:12, pi:np, bar:1, pc:'O'});
+  [8, 10, 12, 13, 14, 15].forEach(function(q, j){ ev.push({t:t + q*sd, k:'t', f:[170, 170, 150, 150, 120, 105][j]}); });
+  var end = o0 + 32*sd;
+  ev.push({t:end,k:'k'},{t:end,k:'s',v:0.7},{t:end,k:'c'},{t:end,k:'b',m:song.key,d:1.6},{t:end,k:'p',m:song.key+12,th:third,d:1.8},{t:end,k:'l',m:note(0),d:1.2},{t:end+0.25,k:'cheer'});
+  if (pw) ev.push({t:end,k:'r',m:song.key+12,d:1.6});
   ev.sort(function(a,b){return a.t-b.t});
   var kept = lead.filter(function(n){return n.step % df.every == 0}), cnt = {}, lane = {}, seen = 0, notes = [];
   kept.forEach(function(n){cnt[n.m] = (cnt[n.m]||0) + 1});
@@ -650,7 +669,7 @@ function finish(failed){
   }
   G.won = won;
   $('dXp').innerHTML = !cr ? '' : '<div class="lv">' + hex(lvOf(cr.to)) + '<div style="flex:1"><b>+' + fmt(cr.to - cr.from) + ' XP' + (cr.up ? ' | LEVEL UP' : '') + '</b>' + xpBar(cr.to) + '</div></div>' +
-    (cr.up ? '<p>Level ' + cr.up + ': ' + rankOf(cr.to) + '</p>' : '') + (cr.opened.length ? '<p>Unlocked: ' + esc(cr.opened.join(', ')) + '</p>' : '') +
+    (cr.up ? '<p>Level ' + cr.up + ': ' + rankOf(cr.to) + '</p>' : '') + (cr.opened.length ? '<p>Unlocked: ' + esc(cr.opened.join(', ')) + '</p>' : '') + (cr.opened.length ? '' : '<small>' + esc(nextUnlock()) + '</small>') +
     (cr.goals.length ? '<p>Goal' + (cr.goals.length > 1 ? 's' : '') + ' done: ' + esc(cr.goals.join(', ')) + '</p>' : '') + (cr.badges.length ? '<p>Badge' + (cr.badges.length > 1 ? 's' : '') + ' earned: ' + esc(cr.badges.join(', ')) + '</p>' : '');
   if (cr){ var u = $('dXp').querySelector('u'), to = u.style.width; u.style.width = cr.up ? '0%' : Math.round(100*lvBar(cr.from)) + '%'; setTimeout(function(){ u.style.width = to }, 350); }
   $('dTitle').textContent = tut ? 'SOUND CHECK COMPLETE' : G.song.name.toUpperCase() + ' | ' + G.df.n.toUpperCase() + (G.opt.mod && G.opt.mod != 'Straight' ? ' | ' + G.opt.mod.toUpperCase() : '');
@@ -917,7 +936,7 @@ function show(id){
 function menu(){
   var me = S.me, g = gig(), wk = myRank('week'), lv = lvOf(C.x);
   $('bLvl').innerHTML = hex(lv);
-  $('pass').innerHTML = chip(me) + '<div style="flex:1;min-width:0"><b>' + esc(me.n || 'You') + '</b><small>' + rankOf(C.x) + ' | crew ' + esc(S.crew.toUpperCase()) + '</small>' + '<div class="xp"><u style="width:' + Math.round(100*lvBar(C.x)) + '%"></u></div></div>' +
+  $('pass').innerHTML = chip(me) + '<div style="flex:1;min-width:0"><b>' + esc(me.n || 'You') + '</b><small>' + rankOf(C.x) + ' | ' + toNext(C.x) + '</small>' + '<div class="xp"><u style="width:' + Math.round(100*lvBar(C.x)) + '%"></u></div></div>' +
     '<div class="rk">this week<br><b>' + (wk.pts ? '#' + wk.pos + ' of ' + wk.of : 'no score') + '</b></div>';
   var fresh = !LS('tut') && !Object.keys(me.b).length, nx = fresh ? null : nextUp();      // one card: the lesson for a newcomer, otherwise the next rival move
   $('tutNote').style.display = fresh ? '' : 'none'; $('next').style.display = nx ? '' : 'none';
@@ -932,8 +951,8 @@ function menu(){
   });
   SONGS.slice().sort(function(a, b){ return SONG_LV[a.id] - SONG_LV[b.id] }).forEach(function(s){
     var b = document.createElement('button'), r = me.b[s.id + diff], lk = lockLine(s, diff); b.className = 'song' + (lk ? ' lock' : '');
-    b.innerHTML = '<span>' + s.name + '<small>' + s.g + ' | ' + s.bpm + ' bpm</small></span>' + (lk ? '<span class="st">' + lk + '</span>' : r ? '<span class="st">' + starRow(r[1]) + (r[2] ? ' FC' : '') + '<br>' + fmt(r[0]) + '</span>' : '<span class="st go">PLAY</span>');
-    b.onclick = function(){ if (!lk) start(s); else toast(songOpen(s) ? 'Earn 3 stars on ' + DIFFS[diff-1].n + ' to open ' + DIFFS[diff].n + ' for this song.' : s.name + ' opens at level ' + SONG_LV[s.id] + '. ' + fmt(lvXp(SONG_LV[s.id]) - C.x) + ' XP to go.'); };
+    b.innerHTML = '<span>' + s.name + '<small>' + s.g + ' | ' + s.bpm + ' bpm</small></span>' + (lk ? '<span class="st">' + lk + (songOpen(s) ? '' : '<br>' + fmt(lvXp(SONG_LV[s.id]) - C.x) + ' XP TO GO') + '</span>' : r ? '<span class="st">' + starRow(r[1]) + (r[2] ? ' FC' : '') + '<br>' + fmt(r[0]) + '</span>' : '<span class="st go">PLAY</span>');
+    b.onclick = function(){ if (!lk) start(s); else toast(songOpen(s) ? 'Earn 3 stars on ' + DIFFS[diff-1].n + ' to open ' + DIFFS[diff].n + ' for this song.' : s.name + ' opens at level ' + SONG_LV[s.id] + '. ' + fmt(lvXp(SONG_LV[s.id]) - C.x) + ' XP to go. See the Career tab for how to earn it.'); };
     $('songs').appendChild(b);
   });
   padLine();
