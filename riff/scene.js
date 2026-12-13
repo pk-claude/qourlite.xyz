@@ -1,4 +1,5 @@
-/* Riffstorm 3D renderer. Reads the game state (window.G) each frame and draws it with three.js.
+/* Riffstorm 3D renderer: the highway is the dorsal deck of a starship, mirrored left to right.
+    Reads the game state (window.G) each frame and draws it with three.js.
    If this file or three.js fails to load, index.html falls back to its flat 2D drawing. */
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -9,12 +10,12 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 const cvs = document.getElementById('gl');
 const COLORS = window.COLORS, RAIL = window.RAIL;
 const D1 = 26;                          // highway length at scale 1
-let W = 1, H = 1, L = 5, S = 1, D = D1, bloomOn = true, ft = 0, fn = 0, lastNow = 0;
+let W = 1, H = 1, L = 5, S = 1, D = D1, bloomOn = true, ft = 0, fn = 0, lastNow = 0, fallT = 0;
 
 const R = new THREE.WebGLRenderer({ canvas: cvs, antialias: true, powerPreference: 'high-performance' });
 R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.15;
 const scene = new THREE.Scene();
-const BG = new THREE.Color(0x100b09), BG_STORM = new THREE.Color(0x031722);
+const BG = new THREE.Color(0x04050d), BG_STORM = new THREE.Color(0x0d0420);
 scene.background = BG.clone(); scene.fog = new THREE.Fog(scene.background, 10, 30);
 const cam = new THREE.PerspectiveCamera(55, 1, 0.1, 2000);
 const composer = new EffectComposer(R);
@@ -23,9 +24,9 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.4, 0.85);
 composer.addPass(bloom); composer.addPass(new OutputPass());
 
 /* ---- lights ---- */
-const amb = new THREE.AmbientLight(0xffe2c0, 0.6); scene.add(amb);
-const key = new THREE.DirectionalLight(0xffffff, 1.1); key.position.set(-2, 6, 4); scene.add(key);
-const stageA = new THREE.PointLight(0xffb060, 60, 0, 1.6), stageB = new THREE.PointLight(0xff5a4a, 60, 0, 1.6);
+const amb = new THREE.AmbientLight(0xb8c8ff, 0.6); scene.add(amb);
+const key = new THREE.DirectionalLight(0xffffff, 1.1); key.position.set(0, 6, 4); scene.add(key);
+const stageA = new THREE.PointLight(0x6aa8ff, 60, 0, 1.6), stageB = new THREE.PointLight(0x6aa8ff, 60, 0, 1.6);
 const flash = new THREE.PointLight(0xffffff, 0, 0, 1.8);
 scene.add(stageA, stageB, flash);
 
@@ -38,34 +39,56 @@ const mRing = COLORS.map(c => std(col(c), 0.6));
 const mBtn = COLORS.map(c => std(col(c), 1.2));
 const mDead = std(col(0x4a4460), 0.05), mCap = std(col(0xffffff), 0.45), mCapDead = std(col(0x6a6480), 0.05);
 const mStar = std(col(0xffffff), 0.7), mHot = std(col(0xffffff), 1.5, { roughness: 1, metalness: 0 });
-const mBtnOff = std(col(0x120a22), 0, { roughness: 0.35, metalness: 0.7 }), mBad = std(col(0xff2222), 2);
-const mRail = std(col(RAIL[0]), 2.2), mLine = new THREE.MeshStandardMaterial({ color: 0xd8d4c8, roughness: 0.22, metalness: 0.95, emissive: 0x554433, emissiveIntensity: 0.5 });
+const mBtnOff = std(col(0x0a1020), 0, { roughness: 0.35, metalness: 0.7 }), mBad = std(col(0xff2222), 2);
+const mRail = std(col(RAIL[0]), 2.2), mLine = new THREE.MeshStandardMaterial({ color: 0x9fb4e0, roughness: 0.22, metalness: 0.95, emissive: 0x2a4a88, emissiveIntensity: 0.7 });
 const mStrike = std(col(0xffffff), 0.3);
 
 /* ---- highway ---- */
 const hwTex = new THREE.CanvasTexture(document.createElement('canvas'));
 hwTex.wrapT = THREE.RepeatWrapping; hwTex.colorSpace = THREE.SRGBColorSpace; hwTex.anisotropy = 4;
-const mHw = new THREE.MeshStandardMaterial({ map: hwTex, roughness: 0.6, metalness: 0.3 });
+const mHw = new THREE.MeshStandardMaterial({ map: hwTex, roughness: 0.5, metalness: 0.55 });
 const hw = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mHw); hw.rotation.x = -Math.PI / 2; scene.add(hw);
 const box = new THREE.BoxGeometry(1, 1, 1);
 const rails = [0, 1].map(() => { const m = new THREE.Mesh(box, mRail); scene.add(m); return m; });
 const strike = new THREE.Mesh(box, mStrike); scene.add(strike);
 const lines = []; for (let i = 0; i < 24; i++) { const m = new THREE.Mesh(box, mLine); scene.add(m); lines.push(m); }
-function paintHighway() {                               // rosewood grain, a steel string down each lane
-  const c = hwTex.image; c.width = 64 * L; c.height = 512; const g = c.getContext('2d'), w = c.width;
-  const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#2a160c'); gr.addColorStop(0.5, '#4b2a17'); gr.addColorStop(1, '#2a160c');
-  g.fillStyle = gr; g.fillRect(0, 0, w, 512);
-  for (let i = 0; i < 260; i++) {                                     // long streaks of grain (wraps top to bottom)
-    const x = Math.random() * w, y = Math.random() * 512, h = 60 + Math.random() * 260;
-    g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.16)' : 'rgba(255,190,130,0.07)';
-    g.fillRect(x, y, 1 + Math.random() * 1.6, h); g.fillRect(x, y - 512, 1 + Math.random() * 1.6, h);
+/* hull plating: panels, conduits, vents and running lights. Tiles top to bottom. */
+function plating(g, w, h) {
+  const rnd = Math.random, both = f => { f(0); f(-h); };
+  g.fillStyle = '#0a0f1e'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < w * h / 900; i++) {
+    const pw = 16 * (1 + (rnd() * 3 | 0)), ph = 16 * (1 + (rnd() * 5 | 0)), x = 16 * (rnd() * w / 16 | 0), y = 16 * (rnd() * h / 16 | 0), v = 12 + rnd() * 18 | 0;
+    both(o => {
+      g.fillStyle = '#04060c'; g.fillRect(x, y + o, pw, ph);
+      g.fillStyle = 'rgb(' + v + ',' + (v + 6) + ',' + (v + 20) + ')'; g.fillRect(x + 1, y + o + 1, pw - 2, ph - 2);
+      g.fillStyle = 'rgba(150,190,255,0.16)'; g.fillRect(x + 1, y + o + 1, pw - 2, 1);
+      g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(x + 1, y + o + ph - 2, pw - 2, 1);
+    });
   }
+  for (let i = 0; i < w / 40; i++) {                                    // conduits with a lit core
+    const x = 8 + rnd() * (w - 16) | 0; g.fillStyle = '#03050a'; g.fillRect(x, 0, 4, h); g.fillStyle = 'rgba(90,200,255,0.55)'; g.fillRect(x + 1.5, 0, 1, h);
+  }
+  for (let i = 0; i < w * h / 6000; i++) {                              // vents
+    const x = 16 * (rnd() * w / 16 | 0) + 3, y = rnd() * h | 0;
+    for (let k = 0; k < 5; k++) both(o => { g.fillStyle = '#020308'; g.fillRect(x, y + o + k * 4, 10, 2); g.fillStyle = 'rgba(120,160,255,0.25)'; g.fillRect(x, y + o + k * 4 + 2, 10, 1); });
+  }
+  const lc = ['#8fefff', '#ff7ad9', '#ffd98a', '#8fefff'];
+  for (let i = 0; i < w * h / 1500; i++) {                              // running lights
+    const x = rnd() * w | 0, y = rnd() * h | 0; g.fillStyle = lc[rnd() * 4 | 0]; both(o => g.fillRect(x, y + o, 2, 2));
+  }
+}
+function paintHighway() {                               // the ship's dorsal deck: mirrored plating, a light rail down each lane
+  const c = hwTex.image; c.width = 64 * L; c.height = 512; const g = c.getContext('2d'), w = c.width;
+  plating(g, w, 512);
+  g.save(); g.translate(w, 0); g.scale(-1, 1); g.drawImage(c, 0, 0, w / 2, 512, 0, 0, w / 2, 512); g.restore();   // mirror left onto right
+  g.fillStyle = 'rgba(3,5,12,0.38)'; g.fillRect(0, 0, w, 512);                                                    // keep it dark so notes read
   for (let i = 0; i < L; i++) {
-    g.fillStyle = COLORS[i]; g.globalAlpha = 0.09; g.fillRect(i * 64 + 4, 0, 56, 512);
-    g.globalAlpha = 1; g.fillStyle = '#1a0d06'; g.fillRect(i * 64 + 29, 0, 7, 512);                    // string shadow
-    const sg = g.createLinearGradient(i * 64 + 29, 0, i * 64 + 34, 0); sg.addColorStop(0, '#6b5a3a'); sg.addColorStop(0.5, '#fff4d0'); sg.addColorStop(1, '#8a7448');
-    g.fillStyle = sg; g.fillRect(i * 64 + 29, 0, 5, 512);
-    for (let y = 0; y < 512; y += 4) { g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(i * 64 + 29, y, 5, 1); }   // string winding
+    g.fillStyle = COLORS[i]; g.globalAlpha = 0.07; g.fillRect(i * 64 + 3, 0, 58, 512);
+    g.globalAlpha = 0.16; g.fillRect(i * 64 + 27, 0, 10, 512);
+    g.globalAlpha = 0.85; g.fillRect(i * 64 + 31, 0, 2, 512);
+    g.globalAlpha = 1; g.fillStyle = '#01020a'; g.fillRect(i * 64 - 1, 0, 3, 512);
+    g.fillStyle = 'rgba(140,180,255,0.35)'; g.fillRect(i * 64 + 2, 0, 1, 512);
+    for (let y = 0; y < 512; y += 64) { g.fillStyle = 'rgba(200,225,255,0.5)'; g.fillRect(i * 64 + 26, y, 12, 2); }
   }
   hwTex.needsUpdate = true;
 }
@@ -105,30 +128,84 @@ function spark(lane, c, n) {
 const bg = new THREE.Group(); scene.add(bg);
 const nofog = o => Object.assign({ fog: false, toneMapped: false }, o);
 function canvasTex(w, h, paint) { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
-const ampTex = canvasTex(256, 256, (g, w, h) => {         // speaker cabinet: black covering, woven grille, four cones, gold badge
-  g.fillStyle = '#0d0b0a'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 2500; i++) { g.fillStyle = 'rgba(255,255,255,' + Math.random() * 0.06 + ')'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-  g.fillStyle = '#3a3128'; g.fillRect(16, 16, w - 32, h - 32);
-  for (let y = 16; y < h - 16; y += 4) for (let x = 16; x < w - 16; x += 4) { g.fillStyle = (x + y) % 8 ? '#4a4034' : '#2a231c'; g.fillRect(x, y, 2, 2); }
-  [[78, 78], [178, 78], [78, 178], [178, 178]].forEach(p => { const r = g.createRadialGradient(p[0], p[1], 4, p[0], p[1], 44); r.addColorStop(0, 'rgba(0,0,0,0.75)'); r.addColorStop(0.8, 'rgba(0,0,0,0.35)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.beginPath(); g.arc(p[0], p[1], 46, 0, 7); g.fill(); });
-  g.strokeStyle = '#d9a441'; g.lineWidth = 3; g.strokeRect(14, 14, w - 28, h - 28);
-  g.fillStyle = '#d9a441'; g.fillRect(96, 20, 64, 12);
+const SH = 0.85;                                         // shoulder width (backdrop units)
+const hullTex = canvasTex(128, 512, plating); hullTex.wrapT = THREE.RepeatWrapping; hullTex.repeat.set(1, (D1 + 3) / 4); hullTex.anisotropy = 4;
+const mHull = new THREE.MeshBasicMaterial({ map: hullTex });
+const side = f => [1, -1].map(sg => { const m = f(sg); bg.add(m); return m; });          // everything is built once and mirrored
+const shoulders = side(sg => { const m = new THREE.Mesh(new THREE.PlaneGeometry(SH, D1 + 3), mHull); m.rotation.x = -Math.PI / 2; m.scale.x = sg; return m; });
+const mLip = new THREE.MeshBasicMaterial({ color: 0x6aa8ff, toneMapped: false });
+const lips = side(() => { const m = new THREE.Mesh(box, mLip); m.scale.set(0.05, 0.05, D1 + 3); return m; });
+
+/* void falls: light pouring off both flanks of the hull and down into the dark */
+const fallU = { uT: { value: 0 }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color(0x7a2cff) }, uI: { value: 1 }, uK: { value: 1 }, uTrip: { value: 0.35 } };
+const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+const mFall = new THREE.ShaderMaterial({ uniforms: fallU, vertexShader: VS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fragmentShader: `
+  uniform float uT, uI, uK, uTrip; uniform vec3 uA, uB; varying vec2 vUv;
+  float h(float n){ return fract(sin(n * 91.345) * 47453.5); }
+  void main(){
+    float f = 1.0 - vUv.y;
+    float cx = vUv.x * 90.0 + uT * 1.4 + 0.7 * sin(f * 7.0 + uT * 0.8);
+    float id = floor(cx), fx = fract(cx);
+    float y = f * 5.0 - uT * (0.35 + h(id) * 0.9) * uK + h(id + 7.0) * 10.0;
+    float streak = pow(fract(y), 4.0);
+    float colm = smoothstep(0.5, 0.0, abs(fx - 0.5)) * step(0.3, h(id + 3.0));
+    float sheet = 0.10 + 0.08 * sin(cx * 0.7 + uT + f * 9.0);
+    vec3 pal = 0.5 + 0.5 * cos(6.2831 * (f * 1.4 - uT * 0.12 + h(id) * 0.25 + vec3(0.0, 0.33, 0.67)));
+    vec3 c = mix(mix(uA, uB, f), pal, uTrip);
+    float fade = smoothstep(0.0, 0.05, f) * pow(1.0 - f, 1.4) * smoothstep(1.0, 0.7, vUv.x);
+    gl_FragColor = vec4(c * (streak * colm * colm * 1.7 + sheet) * fade * uI, 1.0);
+  }` });
+const gFall = new THREE.PlaneGeometry(1, 1, 1, 30);
+{ const p = gFall.attributes.position, uv = gFall.attributes.uv, r = 2.4;
+  for (let i = 0; i < p.count; i++) {
+    const t = 1 - uv.getY(i), th = Math.min(1, t / 0.4) * Math.PI / 2;
+    p.setXYZ(i, t < 0.4 ? r * Math.sin(th) : r, t < 0.4 ? -r * (1 - Math.cos(th)) : -r - (t - 0.4) / 0.6 * 16, 3 - uv.getX(i) * (D1 + 3));
+  } }
+const falls = side(sg => { const m = new THREE.Mesh(gFall, mFall); m.scale.x = sg; m.frustumCulled = false; return m; });
+
+/* fins with a lamp at each tip, sliding past along both hull edges */
+const NP = 16, posts = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial({ color: 0x1a2440 }), NP); bg.add(posts);
+const lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial(nofog({ color: 0x6aa8ff })), NP); bg.add(lamps);
+
+/* the gate ahead: a mirrored whirl of light around a black centre, with dashed rings turning inside it */
+const gateU = { uT: { value: 0 }, uC: { value: new THREE.Color() }, uI: { value: 1 } };
+const gate = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: gateU, vertexShader: VS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fragmentShader: `
+  uniform float uT, uI; uniform vec3 uC; varying vec2 vUv;
+  void main(){
+    vec2 p = (vUv - 0.5) * 2.0; p.x = abs(p.x);
+    float r = length(p), a = atan(p.y, p.x);
+    float core = smoothstep(0.17, 0.23, r);
+    float swirl = 0.5 + 0.5 * sin(7.0 * a + 9.0 * log(r + 0.02) - uT * 1.6);
+    float rim = exp(-pow((r - 0.24) * 16.0, 2.0)) * 2.2;
+    float rings = 0.0;
+    for (int i = 0; i < 3; i++){
+      float fi = float(i), R = 0.42 + fi * 0.17;
+      rings += smoothstep(0.012, 0.0, abs(r - R)) * (0.35 + step(0.5, fract(a * (4.0 + fi * 3.0) / 3.1416 + uT * (0.25 - fi * 0.2))));
+    }
+    vec3 pal = 0.5 + 0.5 * cos(6.2831 * (r * 1.3 - uT * 0.1 + vec3(0.0, 0.33, 0.67)));
+    vec3 c = pal * swirl * swirl * core * smoothstep(1.0, 0.25, r) * 0.6 + uC * (rim + rings) + uC * 0.25 * exp(-r * 3.0) * core;
+    gl_FragColor = vec4(c * uI * smoothstep(1.0, 0.9, r), 1.0);
+  }` }));
+gate.position.set(0, 2.0, -D1 * 1.12); gate.scale.setScalar(6.4); bg.add(gate);
+
+/* deep space: a nebula painted with four-way symmetry, and a mirrored field of stars streaming past */
+const skyTex = canvasTex(1024, 512, (g, w, h) => {
+  g.fillStyle = '#03040b'; g.fillRect(0, 0, w, h);
+  const cs = ['90,40,200', '20,120,200', '200,40,150', '30,60,160'];
+  for (let i = 0; i < 18; i++) {
+    const u = Math.random() * w / 4, y = h * (0.25 + Math.random() * 0.5), rad = 40 + Math.random() * 120, c = cs[i % 4], al = 0.02 + Math.random() * 0.04;
+    [u, w / 2 - u, w / 2 + u, w - u].forEach(x => { const r = g.createRadialGradient(x, y, 0, x, y, rad); r.addColorStop(0, 'rgba(' + c + ',' + al + ')'); r.addColorStop(1, 'rgba(' + c + ',0)'); g.fillStyle = r; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); });
+  }
+  for (let i = 0; i < 500; i++) { const u = Math.random() * w / 4, y = Math.random() * h, a = Math.random() * 0.7; g.fillStyle = 'rgba(220,230,255,' + a + ')'; [u, w / 2 - u, w / 2 + u, w - u].forEach(x => g.fillRect(x, y, 1.3, 1.3)); }
 });
-const NA = 14, amps = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial(nofog({ map: ampTex, color: 0x9a8f85 })), NA); bg.add(amps);
-const lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial(nofog({ color: 0xff3b30 })), NA); bg.add(lamps);
-const floorTex = canvasTex(256, 256, (g, w, h) => {       // stage boards
-  for (let i = 0; i < 8; i++) { g.fillStyle = 'hsl(24,' + (22 + Math.random() * 10) + '%,' + (9 + Math.random() * 5) + '%)'; g.fillRect(i * 32, 0, 31, h); g.fillStyle = '#050403'; g.fillRect(i * 32 + 31, 0, 1, h); }
-  for (let i = 0; i < 500; i++) { g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(Math.random() * w, Math.random() * h, 1, 10 + Math.random() * 40); }
-});
-floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(14, 14);
-const grid = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), new THREE.MeshBasicMaterial({ map: floorTex, color: 0xb0a090 })); grid.rotation.x = -Math.PI / 2; grid.position.y = -1.1; bg.add(grid);
-const truss = new THREE.Mesh(box, new THREE.MeshBasicMaterial(nofog({ color: 0x1c1a19 }))); truss.scale.set(40, 0.5, 0.5); truss.position.set(0, 9.2, -D1 * 0.95); bg.add(truss);
-const NP = 16, posts = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial(nofog({ color: 0xb48cff })), NP); bg.add(posts);
-const gBeam = new THREE.ConeGeometry(2.6, 34, 24, 1, true); gBeam.translate(0, -17, 0);
-const beams = COLORS.map((c, i) => {
-  const m = new THREE.Mesh(gBeam, new THREE.MeshBasicMaterial(nofog({ color: c, transparent: true, opacity: 0.06, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })));
-  m.position.set((i - 2) * 6, 9.2, -D1 * 0.95); bg.add(m); return m;
-});
+const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), new THREE.MeshBasicMaterial(nofog({ map: skyTex, side: THREE.BackSide, depthWrite: false }))); scene.add(sky);
+const NST = 360, stPos = new Float32Array(NST * 3);
+for (let i = 0; i < NST; i += 2) {
+  const x = 3.2 + Math.random() * 30, y = -22 + Math.random() * 34, z = -70 + Math.random() * 64;
+  stPos.set([x, y, z, -x, y, z], i * 3);
+}
+const stGeo = new THREE.BufferGeometry(); stGeo.setAttribute('position', new THREE.BufferAttribute(stPos, 3));
+const stars = new THREE.Points(stGeo, new THREE.PointsMaterial(nofog({ size: 0.07, color: 0xcfe0ff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }))); stars.frustumCulled = false; bg.add(stars);
 const dummy = new THREE.Object3D();
 
 /* ---- layout ---- */
@@ -147,8 +224,12 @@ function fit() {                         // dolly the camera until the strike li
   bg.scale.setScalar(S);
   hw.scale.set(L, D + 3 * S, 1); hw.position.z = -(D + 3 * S) / 2 + 3 * S;
   hwTex.repeat.set(1, (D + 3 * S) / 4);
-  rails.forEach((r, i) => { r.scale.set(0.12, 0.22, D + 3 * S); r.position.set((i ? 1 : -1) * (L / 2 + 0.06), 0.08, hw.position.z); });
+  rails.forEach((r, i) => { r.scale.set(0.07, 0.12, D + 3 * S); r.position.set((i ? 1 : -1) * (L / 2 + 0.035), 0.05, hw.position.z); });
   strike.scale.set(L, 0.03, 0.07); strike.position.set(0, 0.012, 0);
+  const e = L / 2 / S + 0.09;                                            // hull edge in backdrop units
+  shoulders.forEach((m, i) => m.position.set((i ? -1 : 1) * (e + SH / 2), -0.02, -(D1 + 3) / 2 + 3));
+  lips.forEach((m, i) => m.position.set((i ? -1 : 1) * (e + SH), 0.01, -(D1 + 3) / 2 + 3));
+  falls.forEach((m, i) => m.position.set((i ? -1 : 1) * (e + SH), 0, 0));
   targets.forEach((t, i) => { t.g.visible = i < L; t.g.position.set(X(i + 0.5), 0, 0); });
   sMat.size = 0.1 * Math.max(1, S * 0.6);
 }
@@ -172,17 +253,17 @@ function draw(T) {
 
   /* mood */
   scene.background.lerp(st ? BG_STORM : BG, 0.1); scene.fog.color.copy(scene.background);
-  const rc = st ? '#8ff' : RAIL[window.base() - 1];
-  mRail.color.set(rc); mRail.emissive.set(rc); mRail.emissiveIntensity = 0.9 + 0.5 * ph;
-  mLine.emissive.set(st ? 0x2a8a88 : 0x554433);
+  const rc = st ? '#cff' : RAIL[window.base() - 1];
+  mRail.color.set(rc); mRail.emissive.set(rc); mRail.emissiveIntensity = 0.55 + 0.35 * ph;
+  mLine.emissive.set(st ? 0x2a8a88 : 0x2a4a88);
   amb.intensity = 0.5 + (st && Math.random() < 0.05 ? 0.9 : 0);                     // lightning flicker in Storm
-  bloom.strength = st ? 0.6 : 0.4 + 0.1 * ph;
-  stageA.position.set(Math.sin(T * 0.7) * L * 1.2, 5 * S, -D * 0.25); stageB.position.set(Math.cos(T * 0.5) * L * 1.2, 4 * S, -D * 0.5);
+  bloom.strength = st ? 0.48 : 0.4 + 0.1 * ph;
+  const lx = (0.6 + 0.4 * Math.sin(T * 0.6)) * L * 1.2; stageA.position.set(lx, 4.5 * S, -D * 0.35); stageB.position.set(-lx, 4.5 * S, -D * 0.35);
   stageA.intensity = stageB.intensity = (6 + 20 * G.rock) * S * S;
-  stageA.color.set(st ? 0x33ffff : 0xffb060); stageB.color.set(st ? 0x3d9bff : 0xff5a4a);
+  stageA.color.set(rc); stageB.color.set(rc);
   flash.intensity *= 0.82;
   hwTex.offset.y = (T * sp / 4) % 1;
-  mHw.emissive.set(st ? 0x0a3848 : 0x1a0c04); mHw.emissiveIntensity = 0.6 + 0.5 * ph;
+  mHw.emissive.set(st ? 0x0a2848 : 0x060a1a); mHw.emissiveIntensity = 0.6 + 0.5 * ph;
 
   /* beat lines */
   let li = 0;
@@ -233,20 +314,21 @@ function draw(T) {
   sGeo.attributes.position.needsUpdate = true; sGeo.attributes.color.needsUpdate = true;
 
   /* backdrop */
-  for (let i = 0; i < NA; i++) {                                         // two rows of cabinets across the back, thumping on the beat
-    const colm = i % 7, rowi = Math.floor(i / 7), k = 1 + 0.035 * ph * (0.4 + G.rock);
-    dummy.position.set((colm - 3) * 4.3, 1.0 + rowi * 4.1, -D1 * 1.12); dummy.scale.set(4.1 * k, 3.9 * k, 1.5); dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); amps.setMatrixAt(i, dummy.matrix);
-    dummy.position.set((colm - 3) * 4.3 + 1.55, 2.6 + rowi * 4.1, -D1 * 1.12 + 0.8); dummy.scale.setScalar(0.6 + ph * (0.5 + G.rock)); dummy.updateMatrix(); lamps.setMatrixAt(i, dummy.matrix);
-  }
-  amps.instanceMatrix.needsUpdate = true; lamps.instanceMatrix.needsUpdate = true;
-  amps.material.color.set(st ? 0x6fa8b8 : 0x9a8f85).multiplyScalar(0.55 + 0.45 * G.rock); lamps.material.color.set(st ? 0x66ffff : 0xff3b30);
-  const gap = D1 / (NP / 2), sc = (T * D1 / A) % gap;
+  const gap = D1 / (NP / 2), sc = (T * D1 / A) % gap, e = L / 2 / S + 0.09 + SH;
   for (let i = 0; i < NP; i++) {
-    const side = i % 2 ? 1 : -1, z = -Math.floor(i / 2) * gap + sc - 1;
-    dummy.position.set(side * (L / 2 / S + 1.1), 0.1, z); dummy.scale.set(0.06, 1.3, 0.06); dummy.updateMatrix(); posts.setMatrixAt(i, dummy.matrix);
+    const sg = i % 2 ? 1 : -1, z = -Math.floor(i / 2) * gap + sc - 1;
+    dummy.position.set(sg * (e - 0.12), 0.32, z); dummy.rotation.set(0, 0, -sg * 0.35); dummy.scale.set(0.05, 0.7, 0.5); dummy.updateMatrix(); posts.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(sg * e, 0.68, z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(0.7 + ph * (0.5 + G.rock)); dummy.updateMatrix(); lamps.setMatrixAt(i, dummy.matrix);
   }
-  posts.instanceMatrix.needsUpdate = true; posts.material.color.set(rc).multiplyScalar(0.6);
-  beams.forEach((b, i) => { b.rotation.z = Math.sin(T * 0.6 + i * 1.7) * 0.45; b.material.opacity = (0.015 + 0.04 * G.rock) * (0.6 + 0.4 * ph); b.material.color.set(st ? '#5cf' : COLORS[i]); });
+  posts.instanceMatrix.needsUpdate = true; lamps.instanceMatrix.needsUpdate = true;
+  lamps.material.color.set(rc); mLip.color.set(rc).multiplyScalar(0.7 + 0.5 * ph);
+  hullTex.offset.y = (T * D1 / A / 4) % 1; mHull.color.setScalar(0.75 + 0.35 * ph * (0.4 + G.rock));
+  const want = st ? 1 : 0.35; fallU.uTrip.value += (want - fallU.uTrip.value) * 0.06;
+  fallT += dt * (st ? 2.6 : 1); fallU.uT.value = fallT; fallU.uA.value.set(rc); fallU.uI.value = 0.8 + 0.7 * G.rock + 0.15 * ph + (st ? 0.4 : 0);
+  gateU.uT.value = fallT; gateU.uC.value.set(rc); gateU.uI.value = 0.8 + 0.5 * G.rock + 0.3 * ph + (st ? 0.35 : 0);
+  const sv = dt * (st ? 60 : 9);
+  for (let i = 0; i < NST; i++) { let z = stPos[i * 3 + 2] + sv; if (z > -6) z -= 64; stPos[i * 3 + 2] = z; }
+  stGeo.attributes.position.needsUpdate = true; stars.material.size = (st ? 0.14 : 0.07) * S;
 
   /* camera: small sway, shake on a miss */
   const sh = T - G.shake < 0.15 ? 0.06 * S : 0;
