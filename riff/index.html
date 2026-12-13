@@ -212,7 +212,8 @@ input[type=range]{width:min(320px,80vw);accent-color:var(--cy)}
     <li><b>Long notes</b> have a tail. Keep your finger down to the end of the tail for extra points.</li>
     <li><b>Chords</b> are two notes side by side. Hit both together.</li>
     <li><b>Streaks</b> raise your multiplier up to x4. A miss or stray tap resets it and silences the lead guitar.</li>
-    <li><b>White star notes</b> come in runs. Hit the whole run to charge Storm. At half charge the round STORM button lights up on the right: press it (space bar, or Select on a guitar) to double your multiplier.</li>
+    <li><b>White star notes</b> come in runs. Hit the whole run to charge Storm. At half charge Storm fires by itself and doubles your multiplier until the charge runs out.</li>
+    <li><b>Keyboard:</b> rest your fingers on the home row. 4 lanes are D F J K. 3 lanes are F, space bar, J. 5 lanes are D F, space bar, J K. Number keys 1 to 5 also work.</li>
     <li><b>The crowd needle</b> rises with hits and falls with misses. On Medium and Hard, an empty needle ends the song.</li>
     <li><b>Levels:</b> every song earns XP. Levels open new songs; 3 stars on a song opens its next difficulty. The Career tab has three goals a day and 16 badges.</li>
     <li><b>Rivals:</b> every run shows a score to beat, live: the crewmate just above you on that song, or your own best.</li>
@@ -571,7 +572,7 @@ function tick(T){                // once per frame while playing
     if (T >= end){ G.hold[l] = null; n.done = true; }
   }
   if (G.storm){ G.en -= dt/(16*G.beat); if (G.en <= 0){ G.en = 0; G.storm = false; } }
-  $('storm').style.display = (!G.storm && G.en >= 0.5) ? 'block' : 'none';
+  if (!G.storm && G.en >= 0.5) goStorm();                                // Storm fires by itself at half charge
   while (G.pace.length < Math.min(16, Math.floor(16*Math.max(0, T)/G.end))) G.pace.push(scoreNow());   // score at each 1/16 of the song, for dares
   while (G.si < G.secs.length && G.secs[G.si].t <= T - 0.12){    // section changes, solo bonus
     var s = G.secs[G.si++];
@@ -761,8 +762,13 @@ function hud(T){
   g2.fillStyle = '#fff'; g2.beginPath(); g2.arc(cx, cy, 3, 0, 7); g2.fill();
   g2.fillStyle = '#8fa3cc'; g2.font = '700 11px ' + FB; g2.fillText(G.df.fail ? 'CROWD' : 'CROWD (NO FAIL)', cx, gy + gh + 14);
   }
+  if (G.kb || !('ontouchstart' in window)){                             // keyboard players see which key drives each ring
+    g2.font = '700 15px ' + FD;
+    for (i = 0; i < G.df.lanes; i++){ var kp = pt(i+0.5, 0), kl = KEYS[G.df.lanes][i] == ' ' ? 'SPACE' : KEYS[G.df.lanes][i].toUpperCase(), kw = g2.measureText(kl).width + 14;
+      plate(kp.x - kw/2, kp.y + kp.lw*0.3, kw, 22, 4, 'rgba(7,11,26,0.85)'); g2.fillStyle = COLORS[i]; g2.fillText(kl, kp.x, kp.y + kp.lw*0.3 + 16); }
+  }
   /* storm: a glass tube that fills */
-  var tx = W - 34, ty = H*0.2, tw = 24, th = H*0.2, ready = !st && G.en >= 0.5;
+  var tx = W - 34, ty = H*0.2, tw = 24, th = H*0.2, ready = false;
   plate(tx-3, ty-3, tw+6, th+6, 14, ready ? (ph > 0.5 ? '#fff' : '#5fe1ff') : '#3a4a7a'); plate(tx, ty, tw, th, 11, '#070b1a');
   if (G.en > 0){ var fh = (th-6)*G.en; plate(tx+3, ty + th - 3 - fh, tw-6, fh, 8, st ? '#fff' : '#5fe1ff'); }
   g2.fillStyle = '#fff'; g2.fillRect(tx-5, ty + th/2, tw+10, 2);
@@ -778,7 +784,6 @@ function hud(T){
   }
   if (G.song.tips){                                                    // lesson caption
     var tip = G.song.tips[Math.max(0, G.si-1)];
-    if (G.si == 4 && G.en >= 0.5 && !G.storm) tip = 'STORM is charged. Press the glowing STORM button!';
     if (G.si == 4 && G.stormed) tip = G.song.tips[4];
     g2.font = '700 21px ' + FB; var mw = Math.min(W - 40, 380); plate(W/2 - mw/2 - 13.5, 108.5, mw + 27, 87, 6, '#5fe1ff'); plate(W/2 - mw/2 - 12, 110, mw + 24, 84, 5, 'rgba(7,11,26,0.94)');
     g2.fillStyle = '#e8f0ff'; wrap(tip, W/2, 136, mw, 24);
@@ -805,7 +810,7 @@ function poll(){
   }
   padPrev = st;
 }
-var WIZ = NAMES.map(function(n, i){ return 'Press the ' + n + ' button (lane ' + (i+1) + ')' }).concat(['Strum DOWN', 'Strum UP', 'Press the button you want for STORM (Select works well). Skip if there is none.']);
+var WIZ = NAMES.map(function(n, i){ return 'Press the ' + n + ' button (lane ' + (i+1) + ')' }).concat(['Strum DOWN', 'Strum UP']);
 function wizStep(){
   if (wiz.i >= WIZ.length){ map = wiz.m; LS('pad', JSON.stringify(map)); wiz = null; show('menu'); return; }
   $('wizT').textContent = pad() ? WIZ[wiz.i] : 'No guitar found yet. Plug it in or pair it, then press any button on it.';
@@ -904,12 +909,13 @@ cv.addEventListener('pointerdown', function(e){
 });
 function up(e){ var l = touch[e.pointerId]; if (l !== undefined){ delete touch[e.pointerId]; if (G.td) G.td[l] = Math.max(0, G.td[l]-1); } }
 addEventListener('pointerup', up); addEventListener('pointercancel', up);
-function key(e){ var i = '12345'.indexOf(e.key); return i >= 0 ? i : 'asdfg'.indexOf(e.key.toLowerCase()); }
+var KEYS = {3:['f',' ','j'], 4:['d','f','j','k'], 5:['d','f',' ','j','k']};   // home row, mirrored around the space bar
+function key(e){ var i = '12345'.indexOf(e.key); return i >= 0 ? i : G.df ? KEYS[G.df.lanes].indexOf(e.key.toLowerCase()) : -1; }
 addEventListener('keydown', function(e){
   if (e.target.tagName == 'INPUT'){ if (e.key == 'Enter') e.target.blur(); return; }
   if (e.repeat) return;
-  var i = key(e); if (i >= 0 && G.kd){ G.kd[i] = true; press(i); }
-  if (e.key == ' '){ e.preventDefault(); goStorm(); }
+  var i = key(e); if (i >= 0 && G.kd && G.playing && i < G.df.lanes){ G.kd[i] = true; G.kb = true; press(i); }
+  if (e.key == ' ') e.preventDefault();
   if (e.key == 'Escape') pause();
 });
 addEventListener('keyup', function(e){ var i = key(e); if (i >= 0 && G.kd) G.kd[i] = false; });
