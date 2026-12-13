@@ -108,6 +108,29 @@ input[type=range]{width:min(320px,80vw);accent-color:var(--cy)}
 #tap{width:150px;height:150px;border-radius:50%;font-family:'Orbitron',sans-serif;font-size:22px;font-weight:800;background:radial-gradient(circle at 50% 35%,#fff,var(--cy) 70%);color:#04050d;display:none;box-shadow:0 0 30px var(--cy)}
 #toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,90px);font-weight:700;padding:11px 18px;width:max-content;transition:transform .25s;z-index:9;max-width:90vw;text-align:center}
 #toast.on{transform:translate(-50%,0)}
+/* main screens share one frame: title at the top, tab bar at the bottom */
+.ov.main .in{justify-content:flex-start;gap:9px;padding:10px 16px 84px}
+.top{display:grid;grid-template-columns:46px 1fr 46px;align-items:center;width:min(420px,100%)}
+.top .logo{font-size:clamp(22px,7.2vw,34px);padding:4px 0 8px;justify-self:center}
+.ic{width:42px;height:42px;font-family:'Orbitron',sans-serif;font-weight:800;font-size:16px;color:var(--cy);border:1px solid #2a3a6a;border-radius:50%;background:#070b1acc}
+.hex{flex:none;display:inline-flex;align-items:center;justify-content:center;width:42px;height:46px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(180deg,var(--gold),var(--mg));color:#04050d;font-style:normal;font-family:'Orbitron',sans-serif;font-weight:800;font-size:17px}
+.xp{height:6px;background:#141c3a;margin:5px 0 2px;overflow:hidden}.xp u{display:block;height:100%;background:linear-gradient(90deg,var(--cy),var(--vi));box-shadow:0 0 8px var(--cy);transition:width 1.1s ease-out}
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:none;grid-template-columns:repeat(4,1fr);background:linear-gradient(180deg,#0c1430f2,#04050dfa);border-top:1px solid #5fe1ff55;padding-bottom:env(safe-area-inset-bottom)}
+#tabs button{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 10px;font-family:'Orbitron',sans-serif;font-weight:600;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+#tabs svg{width:22px;height:22px;fill:currentColor}
+#tabs button.on{color:var(--cy);text-shadow:0 0 10px #5fe1ff99}
+#tabs button.on:before{content:"";position:absolute;top:-1px;left:22%;right:22%;height:3px;background:var(--cy);box-shadow:0 0 12px var(--cy)}
+#tabs .badge{top:4px;right:calc(50% - 26px)}
+.song.lock{color:#5a6a90}.song.lock .st{color:#5a6a90;border-color:#2a3a6a}
+.line.done{--edge:linear-gradient(90deg,#7dffb0,var(--cy) 50%,#7dffb0)}.line.done em{color:#7dffb0}
+.badges{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 6px;width:min(440px,100%)}
+.bdg{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;line-height:1.05;color:#5a6a90}
+.bdg i{width:38px;height:42px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:#141c3a}
+.bdg.on{color:var(--cream)}.bdg.on i{background:radial-gradient(circle at 50% 35%,#fff,var(--gold) 45%,var(--mg));filter:drop-shadow(0 0 6px #ffd16699)}
+#dXp{width:min(380px,100%)}#dXp .lv{display:flex;align-items:center;gap:12px;text-align:left}#dXp b{font-family:'Orbitron',sans-serif;font-size:14px;letter-spacing:.06em;color:var(--gold)}
+#dXp small,.pass .xp+small{display:block;font-size:13px;color:var(--dim)}
+#dXp p{color:#7dffb0;font-weight:700;font-size:16px;margin-top:3px}
+#done .in{gap:9px}
 #invBox{display:none}#invUrl{font-size:15px;width:min(360px,86vw)}
 </style>
 </head>
@@ -119,23 +142,30 @@ input[type=range]{width:min(320px,80vw);accent-color:var(--cy)}
 <button id="storm">STORM</button>
 <div id="toast"></div>
 
-<div class="ov on" id="menu"><div class="in">
-  <div class="logo">RIFFSTORM</div>
+<nav id="tabs">
+  <button data-t="menu"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>Play</button>
+  <button data-t="board"><svg viewBox="0 0 24 24"><path d="M9 3h6v18H9zM2 11h6v10H2zM16 14h6v7h-6z"/></svg>Crew</button>
+  <button data-t="dares"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg>Dares<i class="badge" id="dBadge"></i></button>
+  <button data-t="career"><svg viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7zm0 5l-4 2.3v5.4l4 2.3 4-2.3V9.3z"/></svg>Career</button>
+</nav>
+
+<div class="ov main on" id="menu"><div class="in">
+  <div class="top"><button id="bLvl"></button><div class="logo">RIFFSTORM</div><button class="ic" id="bHow">?</button></div>
   <button class="pass" id="pass"></button>
-  <button class="sticky" id="tutNote">New here? Tap this note for a 60-second sound check. It teaches every move.</button>
+  <button class="sticky" id="tutNote">New here? Tap for a 60-second lesson. It teaches every move.</button>
   <div class="gig" id="next"><button id="nextB"></button></div>
   <div class="paper">
     <div class="tape">SET LIST</div>
-    <div id="gigRow"></div>
     <div class="seg" id="diff"></div>
     <div id="songs"></div>
-  </div>
-  <div class="nav">
-    <button class="pedal red" id="bBoard">Board</button>
-    <button class="pedal" id="bDares">Dares<i class="badge" id="dBadge"></i></button>
-    <button class="pedal" id="bHow">Help</button>
+    <div id="gigRow"></div>
   </div>
   <div id="padline"></div>
+</div></div>
+
+<div class="ov main" id="career"><div class="in">
+  <div class="tape">CAREER</div>
+  <div class="list" id="careerIn"></div>
 </div></div>
 
 <div class="ov" id="join"><div class="in">
@@ -147,13 +177,13 @@ input[type=range]{width:min(320px,80vw);accent-color:var(--cy)}
   <p id="joinCrew"></p>
 </div></div>
 
-<div class="ov" id="board"><div class="in">
+<div class="ov main" id="board"><div class="in">
   <div class="tape">LEADERBOARD | CREW <span id="bCrew"></span></div>
   <div class="tabs"><button id="tab_week">This week</button><button id="tab_all">All time</button><button id="tab_day">Tonight's gig</button></div>
   <p id="bSub"></p>
   <div class="list" id="bl"></div>
   <p class="hint" id="bHint"></p>
-  <div class="row"><button class="pedal sm" id="bInvite">Invite people</button><button class="pedal sm" id="bCrewEd">Switch crew</button><button class="pedal" id="bBoardX">Back</button></div>
+  <div class="row"><button class="pedal sm" id="bInvite">Invite people</button><button class="pedal sm" id="bCrewEd">Switch crew</button></div>
   <div id="invBox"><p>Send this link. Anyone who opens it lands in your crew:</p><input type="text" id="invUrl" readonly></div>
 </div></div>
 
@@ -169,10 +199,9 @@ input[type=range]{width:min(320px,80vw);accent-color:var(--cy)}
   <button class="pedal" id="bWhoX">Back</button>
 </div></div>
 
-<div class="ov" id="dares"><div class="in">
+<div class="ov main" id="dares"><div class="in">
   <div class="list" id="daresIn"></div>
   <p class="hint">A dare is a score to beat on one song. While you play it, the screen shows how far ahead or behind you are.</p>
-  <button class="pedal" id="bDaresX">Back</button>
 </div></div>
 
 <div class="ov" id="how"><div class="in">
@@ -185,6 +214,8 @@ input[type=range]{width:min(320px,80vw);accent-color:var(--cy)}
     <li><b>Streaks</b> raise your multiplier up to x4. A miss or stray tap resets it and silences the lead guitar.</li>
     <li><b>White star notes</b> come in runs. Hit the whole run to charge Storm. At half charge the round STORM button lights up on the right: press it (space bar, or Select on a guitar) to double your multiplier.</li>
     <li><b>The crowd needle</b> rises with hits and falls with misses. On Medium and Hard, an empty needle ends the song.</li>
+    <li><b>Levels:</b> every song earns XP. Levels open new songs; 3 stars on a song opens its next difficulty. The Career tab has three goals a day and 16 badges.</li>
+    <li><b>Rivals:</b> every run shows a score to beat, live: the crewmate just above you on that song, or your own best.</li>
     <li><b>Leaderboard:</b> your best score on each song adds up. The weekly board resets every Monday.</li>
     <li><b>Tonight's gig:</b> one song with one twist, the same for everybody, new every day.</li>
     <li><b>Chase and dare:</b> tap a player on the board. Chase plays a song against their best, with a live ahead / behind readout. Dare sends your score for them to beat.</li>
@@ -203,9 +234,10 @@ input[type=range]{width:min(320px,80vw);accent-color:var(--cy)}
   <div id="big"></div>
   <div id="dVs"></div>
   <div id="dLines"></div>
-  <div id="dStats"></div>
+  <div id="dXp"></div>
   <div class="row"><button class="pedal red" id="bAgain">Play again</button><button class="pedal" id="bDare">Dare the crew</button></div>
   <div class="row"><button class="pedal sm" id="bDoneBoard">Leaderboard</button><button class="pedal sm" id="bMenu">Set list</button></div>
+  <div id="dStats"></div>
 </div></div>
 
 <div class="ov" id="set"><div class="in">
@@ -320,7 +352,7 @@ function build(song, df, mirror){
   var sd = 60/song.bpm/4, ev = [], lead = [], secs = [], t, i;
   for (i = 4; i >= 1; i--) ev.push({t:-i*4*sd, k:'h', v:1});            // count-in
   song.order.split('').forEach(function(pc, pi){
-    var p = song.parts[pc], dr = DRUMS[p.d];
+    var p = song.parts[pc], dr = DRUMS[p.d], big = pc == 'B' || pc == 'C', last = pc == 'B' && pi >= song.order.length - 2;
     secs.push({t:pi*64*sd, name:SECT[pc]||'', pc:pc});
     if (pi) ev.push({t:pi*64*sd, k:'c'});
     for (var b = 0; b < 4; b++){
@@ -329,14 +361,16 @@ function build(song, df, mirror){
       for (var s = 0; s < 16; s++){
         t = bt + s*sd;
         if (dr.k[s] == 'x') ev.push({t:t, k:'k'});
-        if (fill && s >= 12) ev.push({t:t, k:'s', v:0.3 + (s-12)*0.1});     // drum fill into the next part
-        else { if (dr.s[s] == 'x') ev.push({t:t, k:'s'}); if (dr.h[s] == 'x') ev.push({t:t, k:'h'}); }
-        if (s % 2 == 0){ ev.push({t:t, k:'b', m:root + (s == 14 ? 7 : 0), d:sd*1.6}); ev.push({t:t, k:'r', m:root+12, d:sd*(pc == 'B' ? 1.9 : 1.2)}); }
+        if (fill && s >= 12){ if (s < 14) ev.push({t:t, k:'s', v:0.4 + (s-12)*0.12}); else ev.push({t:t, k:'t', f:s == 14 ? 150 : 105}); }   // fill into the next part: two snares, two toms
+        else { if (dr.s[s] == 'x'){ ev.push({t:t, k:'s'}); if (big) ev.push({t:t, k:'cl'}); }
+          if (dr.h[s] == 'x') ev.push({t:t, k:'h', v:s % 4 == 0 ? 0.22 : 0.11}); if (big && s % 4 == 2) ev.push({t:t, k:'o'}); }
+        if (s % 2 == 0){ ev.push({t:t, k:'b', m:root + (s == 14 ? 7 : big && s % 4 == 2 ? 12 : 0), d:sd*1.6}); ev.push({t:t, k:'r', m:root+12, d:sd*(pc == 'B' ? 1.9 : 1.2)}); }
         var c = p.lead[b][s];
         if (c >= '0' && c <= '9'){
           var n = 1; while (p.lead[b][s+n] == '-') n++;
           var ix = +c, m = song.key + 24 + song.sc[ix%5] + 12*Math.floor(ix/5);
           ev.push({t:t, k:'l', m:m, d:n*sd, vib:n >= 4});
+          if (last) ev.push({t:t, k:'l2', m:song.key + 24 + song.sc[(ix+2)%5] + 12*Math.floor((ix+2)/5), d:n*sd, vib:n >= 4});   // closing choruses: a harmony line two scale steps up
           lead.push({t:t, m:m, step:s, n:n, pi:pi, bar:b, pc:pc});
         }
       }
@@ -374,14 +408,15 @@ function audio(){
   var ui = ctx.createGain(); ui.gain.value = 0.8; ui.connect(comp);       // timing clicks, not muted with the song
   var curve = new Float32Array(512);
   for (var i = 0; i < 512; i++) curve[i] = Math.tanh((i/256-1)*4);
-  function amp(cut, vol){
+  function amp(cut, vol, dest){
     var sh = ctx.createWaveShaper(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
     sh.curve = curve; lp.type = 'lowpass'; lp.frequency.value = cut; g.gain.value = vol;
-    sh.connect(lp); lp.connect(g); g.connect(master); return {inp:sh, out:g};
+    sh.connect(lp); lp.connect(g); g.connect(dest || master); return {inp:sh, out:g};
   }
+  var duck = ctx.createGain(); duck.connect(master);                      // bass and rhythm guitar dip under every kick, so the beat punches through
   var nb = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = nb.getChannelData(0);
   for (i = 0; i < d.length; i++) d[i] = Math.random()*2-1;
-  bus = {master:master, ui:ui, lead:amp(3500,0.42), rhythm:amp(1400,0.16), noise:nb};
+  bus = {master:master, ui:ui, duck:duck, lead:amp(3500,0.42), rhythm:amp(1400,0.16,duck), noise:nb};
   var dl = ctx.createDelay(1), fb = ctx.createGain(), wet = ctx.createGain();   // echo on the lead
   dl.delayTime.value = 0.33; fb.gain.value = 0.3; wet.gain.value = 0.22;
   bus.lead.out.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(master); bus.echo = dl;
@@ -403,15 +438,20 @@ function noise(t, dur, peak, type, f, att, dest){
   s.connect(fl); fl.connect(g); g.connect(dest || bus.master); s.start(t, Math.random()*0.5); s.stop(t+dur+0.02);
 }
 function play(e, t){
-  if (e.k == 'k') tone('sine', 160, t, 0.16, 0.9, bus.master, 45);
-  else if (e.k == 's'){ noise(t, 0.14, e.v || 0.5, 'bandpass', 1800); tone('triangle', 200, t, 0.08, 0.3, bus.master); }
-  else if (e.k == 'h') noise(t, 0.04, e.v ? 0.4 : 0.16, 'highpass', 7000);
+  if (e.k == 'k'){ tone('sine', 170, t, 0.26, 1.0, bus.master, 40); tone('triangle', 110, t, 0.05, 0.5, bus.master, 60); noise(t, 0.012, 0.35, 'highpass', 3000);
+    bus.duck.gain.cancelScheduledValues(t); bus.duck.gain.setValueAtTime(0.45, t); bus.duck.gain.linearRampToValueAtTime(1, t + 0.19); }
+  else if (e.k == 's'){ var v = e.v || 0.55; noise(t, 0.2, v, 'bandpass', 1900); noise(t, 0.09, v*0.6, 'highpass', 5200); tone('triangle', 195, t, 0.11, 0.45, bus.master, 130); }
+  else if (e.k == 'cl'){ [0, 0.011, 0.023].forEach(function(o){ noise(t + o, 0.09, 0.3, 'bandpass', 1300); }); }
+  else if (e.k == 't') tone('sine', e.f, t, 0.2, 0.8, bus.master, e.f*0.55);
+  else if (e.k == 'h') noise(t, 0.04, e.v == 1 ? 0.4 : e.v || 0.16, 'highpass', 7000);
+  else if (e.k == 'o') noise(t, 0.2, 0.13, 'highpass', 8200);
   else if (e.k == 'c') noise(t, 1.4, 0.3, 'highpass', 5000);
   else if (e.k == 'cheer') cheer(t);
-  else if (e.k == 'b') tone('sawtooth', hz(e.m), t, e.d, 0.35, bus.master);
-  else if (e.k == 'p'){ [0,7,12].forEach(function(i){ tone('triangle', hz(e.m+i), t, e.d, 0.09, bus.master); }); }
+  else if (e.k == 'b'){ tone('sawtooth', hz(e.m), t, e.d, 0.34, bus.duck); tone('sine', hz(e.m), t, e.d, 0.3, bus.duck); }
+  else if (e.k == 'p'){ [0,7,12].forEach(function(i){ tone('triangle', hz(e.m+i), t, e.d, 0.09, bus.duck); }); }
   else if (e.k == 'r'){ tone('sawtooth', hz(e.m), t, e.d, 0.3, bus.rhythm.inp); tone('sawtooth', hz(e.m+7), t, e.d, 0.3, bus.rhythm.inp); }
   else if (e.k == 'l'){ tone('sawtooth', hz(e.m), t, e.d*1.3+0.12, 0.7, bus.lead.inp, 0, e.vib); tone('square', hz(e.m)*1.004, t, e.d*1.3+0.12, 0.25, bus.lead.inp, 0, e.vib); }
+  else if (e.k == 'l2') tone('sawtooth', hz(e.m), t, e.d*1.3+0.12, 0.32, bus.lead.inp, 0, e.vib);
 }
 function cheer(t){ noise(t, 2.2, 0.22, 'bandpass', 1300, 0.35); noise(t, 1.8, 0.1, 'highpass', 4000, 0.5); }
 function clank(){ var t = ctx.currentTime; noise(t, 0.07, 0.35, 'bandpass', 500); tone('square', 92, t, 0.07, 0.25, bus.master); }
@@ -427,12 +467,20 @@ function now(){ return ctx.currentTime - G.t0 - (ctx.outputLatency||0) - delay/1
 function start(song, opt){
   opt = opt || {};
   audio(); ctx.resume(); masterVol(0.8);
-  var di = opt.diff !== undefined ? opt.diff : diff, df = song.df || DIFFS[di], b = build(song, df, opt.mod == 'Mirror');
+  var di = opt.diff !== undefined ? opt.diff : diff;
+  if (opt.dare && opt.dare.auto) delete opt.dare;
+  if (!opt.dare && !song.df){                                            // no dare? chase the nearest crewmate above you on this song, else your own best
+    var ky = song.id + di, mine = S.me.b[ky], top = null, id, q;
+    for (id in S.all){ q = S.all[id]; if (id != S.me.id && q.b[ky] && (!mine || q.b[ky][0] > mine[0]) && (!top || q.b[ky][0] < top.b[ky][0])) top = q; }
+    if (top) opt.dare = {auto:1, from:top.id, name:top.n, sc:top.b[ky][0], pc:top.b[ky][3]};
+    else if (mine) opt.dare = {auto:1, self:1, from:S.me.id, name:'your best', sc:mine[0], pc:mine[3]};
+  }
+  var df = song.df || DIFFS[di], b = build(song, df, opt.mod == 'Mirror');
   bus.echo.delayTime.value = b.beat*0.75;
   G = window.G = {playing:true, paused:false, song:song, opt:opt, di:di, df:df, ev:b.ev, notes:b.notes, secs:b.secs, phr:b.phr, end:b.end, beat:b.beat,
     ahead:df.ahead*(opt.mod == 'Turbo' ? 0.65 : 1), hidden:opt.mod == 'Hidden', dare:opt.dare || null, pace:[], enGain:song.enGain || 0.25,
     t0:ctx.currentTime + b.lead0, ei:0, ni:0, si:0, score:0, scoreF:0, combo:0, best:0, cnt:[0,0,0,0],
-    rock:0.5, vu:0.5, en:0, storm:false, stormed:false, solo:null, soloTot:null, lastT:-9, shake:-9,
+    rock:0.5, vu:0.5, en:0, storm:false, stormed:false, stormN:0, solo:null, soloTot:null, lastT:-9, shake:-9,
     flash:[-9,-9,-9,-9,-9], bad:[-9,-9,-9,-9,-9], hold:[null,null,null,null,null], td:[0,0,0,0,0], kd:[], held:[], sp:[], pop:[], gr:[]};
   touch = {};
   if (window.R3) R3.setup();
@@ -458,12 +506,14 @@ function hit(n, T){
   if (n.len){ G.hold[n.lane] = n; n.acc = Math.max(T, n.t); }
   if (n.star){ var p = G.phr[n.star]; p.hit++; if (!p.dead && p.hit == p.n){ G.en = Math.min(1, G.en + G.enGain); pop('STORM +' + Math.round(G.enGain*100) + '%', '#8ff', 28); } }
   if (n.solo && G.solo) G.solo.hit++;
+  if (navigator.vibrate) navigator.vibrate(n.star ? 14 : 6);
   if ([25,50,100,200,300].indexOf(G.combo) >= 0) pop(G.combo + ' NOTE STREAK', '#ffe76b', 30);
   leadOn(true);
 }
 function lose(n){               // a note went by
   n.miss = true; G.cnt[3]++; G.combo = 0; G.rock -= 0.035; G.shake = now(); G.bad[n.lane] = now();
   if (n.star) G.phr[n.star].dead = true;
+  if (navigator.vibrate) navigator.vibrate(24);
   leadOn(false);
 }
 function stray(){ G.combo = 0; G.rock -= 0.015; clank(); }
@@ -491,7 +541,7 @@ function strum(){                // guitar: highest held fret must be the note; 
 }
 function goStorm(){
   if (!G.playing || G.paused || G.storm || G.en < 0.5) return;
-  G.storm = G.stormed = true; cheer(ctx.currentTime); pop('STORM!', '#8ff', 54);
+  G.storm = G.stormed = true; G.stormN++; cheer(ctx.currentTime); pop('STORM!', '#8ff', 54);
 }
 function spark(lane, c, n){
   if (window.R3) return R3.spark(lane, c, n);
@@ -538,27 +588,33 @@ function finish(failed){
   var perf = Math.round(100*(c[0] + c[1]*0.7 + c[2]*0.4)/tot), fc = !failed && c[3] == 0;
   var stars = failed ? 0 : perf >= 90 ? 5 : perf >= 78 ? 4 : perf >= 62 ? 3 : perf >= 45 ? 2 : 1;
   while (G.pace.length < 16) G.pace.push(sc);
-  var lines = [], out = {lines:[]}, d = tut ? null : G.dare;
+  var lines = [], out = {lines:[]}, d = tut ? null : G.dare, won = !!d && !failed && sc > d.sc, cr = null;
   if (tut){ LS('tut', 1); lines.push('You know every move now. Pick a song from the set list.'); }
   else {
-    out = record({key:G.song.id + G.di, score:sc, stars:stars, fc:fc, pace:G.pace, failed:failed, daily:!!G.opt.daily, dare:G.dare});
+    out = record({key:G.song.id + G.di, score:sc, stars:stars, fc:fc, pace:G.pace, failed:failed, daily:!!G.opt.daily, dare:d && !d.auto ? d : null});
     if (failed) lines.push('The crowd walked out ' + Math.round(100*Math.max(0, now())/G.end) + '% of the way through. Easy has no crowd limit.');
     else if (fc) lines.push('FULL COMBO. Not one note missed.');
     else if (out.best) lines.push('New personal best.');
     lines = lines.concat(out.lines);
+    if (d && d.auto && !d.self) lines.push(won ? 'You passed ' + d.name + ' on this song.' : d.name + ' is still ' + fmt(d.sc - sc) + ' ahead here. Run it back.');
+    cr = career({stars:stars, fc:fc, failed:failed, perf:c[0], streak:G.best, storms:G.stormN, score:sc, best:out.best, won:won, rivalIsCrew:!!d && !d.self, diff:G.di, daily:!!G.opt.daily});
   }
-  G.won = !!out.won;
+  G.won = won;
+  $('dXp').innerHTML = !cr ? '' : '<div class="lv">' + hex(lvOf(cr.to)) + '<div style="flex:1"><b>+' + fmt(cr.to - cr.from) + ' XP' + (cr.up ? ' | LEVEL UP' : '') + '</b>' + xpBar(cr.to) + '</div></div>' +
+    (cr.up ? '<p>Level ' + cr.up + ': ' + rankOf(cr.to) + '</p>' : '') + (cr.opened.length ? '<p>Unlocked: ' + esc(cr.opened.join(', ')) + '</p>' : '') +
+    (cr.goals.length ? '<p>Goal' + (cr.goals.length > 1 ? 's' : '') + ' done: ' + esc(cr.goals.join(', ')) + '</p>' : '') + (cr.badges.length ? '<p>Badge' + (cr.badges.length > 1 ? 's' : '') + ' earned: ' + esc(cr.badges.join(', ')) + '</p>' : '');
+  if (cr){ var u = $('dXp').querySelector('u'), to = u.style.width; u.style.width = cr.up ? '0%' : Math.round(100*lvBar(cr.from)) + '%'; setTimeout(function(){ u.style.width = to }, 350); }
   $('dTitle').textContent = tut ? 'SOUND CHECK COMPLETE' : G.song.name.toUpperCase() + ' | ' + G.df.n.toUpperCase() + (G.opt.mod && G.opt.mod != 'Straight' ? ' | ' + G.opt.mod.toUpperCase() : '');
   if (failed) $('big').textContent = 'BOOED OFF'; else $('big').innerHTML = starRow(stars);
   $('dVs').style.display = d ? 'flex' : 'none';                         // head to head: a verdict stamp and both scores as bars
-  if (d){ var mx = Math.max(sc, d.sc, 1); $('dVs').innerHTML = '<b class="stamp' + (G.won ? ' won' : '') + '">' + esc(G.won ? 'YOU WIN' : d.name.toUpperCase() + ' WINS') + '</b>' +
-    [['You', sc], [d.name, d.sc]].map(function(r){ return '<div class="bar"><span>' + esc(r[0]) + '</span><i><u style="width:' + Math.round(100*r[1]/mx) + '%"></u></i><b>' + fmt(r[1]) + '</b></div>' }).join(''); }
+  if (d){ var mx = Math.max(sc, d.sc, 1); $('dVs').innerHTML = '<b class="stamp' + (G.won ? ' won' : '') + '">' + esc(d.self ? (won ? 'NEW BEST' : 'YOUR BEST HOLDS') : won ? 'YOU WIN' : d.name.toUpperCase() + ' WINS') + '</b>' +
+    [['You', sc], [d.self ? 'Best' : d.name, d.sc]].map(function(r){ return '<div class="bar"><span>' + esc(r[0]) + '</span><i><u style="width:' + Math.round(100*r[1]/mx) + '%"></u></i><b>' + fmt(r[1]) + '</b></div>' }).join(''); }
   $('dLines').innerHTML = lines.map(function(l){ return '<p>' + esc(l) + '</p>' }).join('');
   var rows = [['Perfect', c[0]], ['Great', c[1]], ['OK', c[2]], ['Missed', c[3]], ['Best streak', G.best], ['Timing', perf + '%']];
   if (G.soloTot !== null) rows.push(['Solo', G.soloTot + '%']);
   $('dStats').innerHTML = '<span class="w">Score</span><b>' + fmt(sc) + '</b>' + rows.map(function(r){ return '<span>' + r[0] + '</span><b>' + r[1] + '</b>' }).join('');
-  $('bAgain').textContent = d && !G.won ? 'Rematch' : 'Play again';
-  $('bDare').textContent = G.won && S.all[d.from] ? 'Dare ' + d.name + ' back' : 'Dare the crew';
+  $('bAgain').textContent = d && !won && !d.self ? 'Rematch' : 'Play again';
+  $('bDare').textContent = won && !d.self && S.all[d.from] ? 'Dare ' + d.name + ' back' : 'Dare the crew';
   $('bDare').style.display = (tut || failed) ? 'none' : ''; $('bDoneBoard').style.display = tut ? 'none' : '';
   show('done');
 }
@@ -788,34 +844,41 @@ function frame(){
 }
 </script>
 <script src="social.js"></script>
+<script src="career.js"></script>
 <script>
 'use strict';
 /* ---------- menus + input ---------- */
 var touch = {};
+var MAIN = {menu:1, board:1, dares:1, career:1};
 function show(id){
   Array.prototype.forEach.call(document.querySelectorAll('.ov'), function(x){ x.classList.toggle('on', x.id == id) });
+  $('tabs').style.display = MAIN[id] ? 'grid' : 'none';
+  Array.prototype.forEach.call($('tabs').children, function(b){ b.classList.toggle('on', b.getAttribute('data-t') == id) });
+  var n = inbox().length + news().length; $('dBadge').style.display = n ? 'block' : 'none'; $('dBadge').textContent = n;
+  if (id == 'career') renderCareer();
   if (id == 'menu'){ menu(); pull(function(){ if ($('menu').classList.contains('on')) menu(); }); }
 }
 function menu(){
-  var me = S.me, g = gig(), wk = myRank('week'), n = inbox().length;
-  $('pass').innerHTML = chip(me) + '<div><b>' + esc(me.n || 'You') + '</b><small>' + title(me) + ' | crew ' + esc(S.crew.toUpperCase()) + '</small></div>' +
+  var me = S.me, g = gig(), wk = myRank('week'), lv = lvOf(C.x);
+  $('bLvl').innerHTML = hex(lv);
+  $('pass').innerHTML = chip(me) + '<div style="flex:1;min-width:0"><b>' + esc(me.n || 'You') + '</b><small>' + rankOf(C.x) + ' | crew ' + esc(S.crew.toUpperCase()) + '</small>' + '<div class="xp"><u style="width:' + Math.round(100*lvBar(C.x)) + '%"></u></div></div>' +
     '<div class="rk">this week<br><b>' + (wk.pts ? '#' + wk.pos + ' of ' + wk.of : 'no score') + '</b></div>';
   var fresh = !LS('tut') && !Object.keys(me.b).length, nx = fresh ? null : nextUp();      // one card: the lesson for a newcomer, otherwise the next rival move
   $('tutNote').style.display = fresh ? '' : 'none'; $('next').style.display = nx ? '' : 'none';
   if (nx){ $('nextB').innerHTML = '<span><b>' + esc(nx.h.toUpperCase()) + '</b>' + esc(nx.t) + '</span><em>' + nx.b.toUpperCase() + '</em>'; $('nextB').onclick = nx.go; }
-  $('gigRow').innerHTML = '<button class="song tonight"><span>Tonight\'s Gig<small>' + g.song.name + ' | ' + g.mod[0] + ': ' + g.mod[1] + '</small></span><span class="st' + (me.d[1] ? '">' + fmt(me.d[1]) : ' go">PLAY') + '</span></button>';
-  $('gigRow').firstChild.onclick = function(){ start(g.song, {diff:g.diff, daily:true, mod:g.mod[0]}) };
-  n += news().length;
-  $('dBadge').style.display = n ? 'block' : 'none'; $('dBadge').textContent = n;
+  var gOpen = lv >= GIG_LV || me.d[1];
+  $('gigRow').innerHTML = '<button class="song tonight' + (gOpen ? '' : ' lock') + '"><span>Tonight\'s Gig<small>' + g.song.name + ' | ' + g.mod[0] + ': ' + g.mod[1] + '</small></span><span class="st' + (!gOpen ? '">LEVEL ' + GIG_LV : me.d[1] ? '">' + fmt(me.d[1]) : ' go">PLAY') + '</span></button>';
+  $('gigRow').firstChild.onclick = function(){ if (gOpen) start(g.song, {diff:g.diff, daily:true, mod:g.mod[0]}); else toast('Tonight\'s Gig opens at level ' + GIG_LV + '. ' + fmt(lvXp(GIG_LV) - C.x) + ' XP to go.'); };
   $('diff').innerHTML = ''; $('songs').innerHTML = '';
   DIFFS.forEach(function(d, i){
     var b = document.createElement('button'); b.textContent = d.n; b.className = i == diff ? 'on' : '';
     b.onclick = function(){ diff = i; LS('diff', i); menu(); }; $('diff').appendChild(b);
   });
-  SONGS.forEach(function(s){
-    var b = document.createElement('button'), r = me.b[s.id + diff]; b.className = 'song';
-    b.innerHTML = '<span>' + s.name + '<small>' + s.bpm + ' bpm</small></span>' + (r ? '<span class="st">' + starRow(r[1]) + (r[2] ? ' FC' : '') + '<br>' + fmt(r[0]) + '</span>' : '<span class="st go">PLAY</span>');
-    b.onclick = function(){ start(s) }; $('songs').appendChild(b);
+  SONGS.slice().sort(function(a, b){ return SONG_LV[a.id] - SONG_LV[b.id] }).forEach(function(s){
+    var b = document.createElement('button'), r = me.b[s.id + diff], lk = lockLine(s, diff); b.className = 'song' + (lk ? ' lock' : '');
+    b.innerHTML = '<span>' + s.name + '<small>' + s.bpm + ' bpm</small></span>' + (lk ? '<span class="st">' + lk + '</span>' : r ? '<span class="st">' + starRow(r[1]) + (r[2] ? ' FC' : '') + '<br>' + fmt(r[0]) + '</span>' : '<span class="st go">PLAY</span>');
+    b.onclick = function(){ if (!lk) start(s); else toast(songOpen(s) ? 'Earn 3 stars on ' + DIFFS[diff-1].n + ' to open ' + DIFFS[diff].n + ' for this song.' : s.name + ' opens at level ' + SONG_LV[s.id] + '. ' + fmt(lvXp(SONG_LV[s.id]) - C.x) + ' XP to go.'); };
+    $('songs').appendChild(b);
   });
   padLine();
 }
@@ -844,20 +907,20 @@ $('bRestart').onclick = function(){ quit(); start(G.song, G.opt); };
 $('bQuit').onclick = function(){ quit(); show('menu'); };
 $('bAgain').onclick = function(){ start(G.song, G.opt) };
 $('bMenu').onclick = function(){ show('menu') };
-$('bDare').onclick = function(){ sendDare(G.won && S.all[G.dare.from] ? G.dare.from : '*', G.song.id + G.di); this.style.display = 'none'; };
+$('bDare').onclick = function(){ sendDare(G.won && !G.dare.self && S.all[G.dare.from] ? G.dare.from : '*', G.song.id + G.di); badgeDare(); this.style.display = 'none'; };
 $('bDoneBoard').onclick = function(){ openBoard(G.opt.daily ? 'day' : 'week') };
 $('bHow').onclick = function(){ show('how') };
 $('bHowOk').onclick = function(){ show('menu') };
 $('bTut').onclick = $('tutNote').onclick = function(){ start(TUT) };
 $('pass').onclick = function(){ openWho(S.me.id) };
-$('bBoard').onclick = function(){ openBoard() };
-$('bBoardX').onclick = $('bWhoX').onclick = $('bDaresX').onclick = function(){ show('menu') };
+Array.prototype.forEach.call($('tabs').children, function(b){ b.onclick = function(){ var t = b.getAttribute('data-t'); if (t == 'board') openBoard(); else if (t == 'dares') openDares(); else show(t); } });
+$('bLvl').onclick = function(){ show('career') };
+$('bWhoX').onclick = function(){ openBoard() };
 ['week','all','day'].forEach(function(t){ $('tab_' + t).onclick = function(){ S.tab = t; renderBoard(); } });
 $('bInvite').onclick = invite;
 $('bCrewEd').onclick = function(){ $('crewIn').value = ''; show('crewed') };
 $('bCrewOk').onclick = function(){ setCrew($('crewIn').value) };
 $('bCrewX').onclick = function(){ openBoard() };
-$('bDares').onclick = openDares;
 $('bJoin').onclick = function(){ if (setName($('nameIn').value)) show('menu'); else toast('Type a name first.'); };
 $('bSet').onclick = function(){ setDelay(delay); show('set'); };
 $('delay').oninput = function(){ setDelay(+this.value) };
@@ -871,6 +934,7 @@ document.addEventListener('visibilitychange', function(){ if (document.hidden) p
 addEventListener('resize', resize);
 resize();
 $('joinCrew').textContent = 'Crew: ' + S.crew.toUpperCase() + (S.crew == 'open' ? ' (the public board)' : '');
+loadCar();
 if (S.me.n){ show('menu'); push(); } else show('join');
 frame();
 </script>

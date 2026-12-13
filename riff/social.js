@@ -61,7 +61,7 @@ function num(v){ v = +v; return v > 0 && v < 1e7 ? Math.round(v) : 0; }
 function curve(a){ return Array.isArray(a) ? a.slice(0, 16).map(num) : []; }
 function clean(m){                          // a profile from the relay: keep only the fields and shapes the screens use
   if (!m || !/^[a-z0-9]{2,32}$/i.test(m.p) || typeof m.n != 'string' || !m.n.trim() || !m.b || typeof m.b != 'object') return null;
-  var p = { id: m.p, n: m.n.trim().slice(0, 14), c: num(m.c), b: {}, w: [0, {}], d: [0, 0], ch: [], rs: [] }, k;
+  var p = { id: m.p, n: m.n.trim().slice(0, 14), c: num(m.c), x: num(m.x), b: {}, w: [0, {}], d: [0, 0], ch: [], rs: [] }, k;
   for (k in m.b) if (okKey(k) && Array.isArray(m.b[k]) && num(m.b[k][0])) p.b[k] = [num(m.b[k][0]), Math.min(5, num(m.b[k][1])), !!m.b[k][2], curve(m.b[k][3])];
   if (Array.isArray(m.w) && m.w[1] && typeof m.w[1] == 'object'){ p.w[0] = +m.w[0]; for (k in m.w[1]) if (okKey(k)) p.w[1][k] = num(m.w[1][k]); }
   if (Array.isArray(m.d)) p.d = [+m.d[0], num(m.d[1])];
@@ -96,7 +96,7 @@ function champ(){              // id of whoever won last week, if at least two p
   return n > 1 ? best : null;
 }
 function stars(p){ var t = 0; for (var k in p.b) t += p.b[k][1] || 0; return t; }
-function title(p){ var s = stars(p), t = TITLES[0][1]; TITLES.forEach(function(x){ if (s >= x[0]) t = x[1] }); return t; }
+function title(p){ var x = p.id == S.me.id && window.C ? C.x : p.x || 0; return 'Lv ' + lvOf(x) + ' ' + rankOf(x); }
 function ranked(tab){
   return Object.keys(S.all).map(function(id){ return S.all[id] }).filter(function(p){ return total(p, tab) > 0 || p.id == S.me.id })
     .sort(function(a, b){ return total(b, tab) - total(a, tab) });
