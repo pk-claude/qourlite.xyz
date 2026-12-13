@@ -262,38 +262,38 @@ input[type=range]{width:min(320px,80vw);accent-color:var(--cy)}
 /* ---------- songs (original, synthesized in the browser) ----------
    lead: one string per bar, 16 steps. 0-9 = note (two octaves of the song's five-note scale), - = hold, . = rest
    ch: semitone offset of the bass/rhythm root per bar.  Parts: I intro, A verse, B chorus, C solo */
-var MINOR = [0,3,5,7,10], MAJOR = [0,2,4,7,9];
+var MINOR = [0,3,5,7,10], MAJOR = [0,2,4,7,9], BLUES = [0,3,5,6,7,10], HARM = [0,2,3,5,7,8,11], DORIAN = [0,2,3,5,7,9,10];
 var SONGS = [
- {id:'neon', name:'Neon Overdrive', bpm:128, key:40, sc:MINOR, order:'IAABABCBB', parts:{
-  I:{d:'rock', ch:[0,0,0,0],  lead:['0...0...3...2...','0...0...4...3...','0...0...3...2...','5---4---3---2---']},
-  A:{d:'rock', ch:[0,0,-4,-2],lead:['0.0.3.0.4.3.2.0.','0.0.3.0.5.4.3.2.','1.1.3.1.5.3.2.1.','2.2.4.2.5---4---']},
+ {id:'neon', name:'Neon Overdrive', g:'Synthwave', bpm:118, key:40, sc:MINOR, kit:{lead:'synth', bass:'oct16', rhy:'arp', drum:'gate'}, order:'IAABABCBB', parts:{
+  I:{d:'four', ch:[0,0,0,0],  lead:['0...0...3...2...','0...0...4...3...','0...0...3...2...','5---4---3---2---']},
+  A:{d:'four', ch:[0,0,-4,-2],lead:['0.0.3.0.4.3.2.0.','0.0.3.0.5.4.3.2.','1.1.3.1.5.3.2.1.','2.2.4.2.5---4---']},
   B:{d:'four', ch:[0,-4,3,-2],lead:['5---7---6.5.4---','5---4---3.4.5---','6---7---8.7.6---','7---6---5.4.3---']},
   C:{d:'four', ch:[0,0,-2,-2],lead:['5676543456765434','5.7.8.7.5.4.3.4.','4565432345654323','4.6.7.6.9---8---']}}},
- {id:'sun', name:'Sunday Driver', bpm:112, key:43, sc:MAJOR, order:'IAABABCBB', parts:{
+ {id:'sun', name:'Sunday Driver', g:'Funk', bpm:108, key:43, sc:MAJOR, kit:{lead:'pluck', bass:'funk', rhy:'stab', sw:0.14}, order:'IAABABCBB', parts:{
   I:{d:'half', ch:[0,0,5,5],  lead:['0...2...3...2...','0...2...3.4.5...','5...4...3...2...','3.2.0.2.3-------']},
-  A:{d:'rock', ch:[0,-3,5,7], lead:['0.2.3...3.2.0...','3.4.5...5.4.3...','2.3.5.3.2.3.5...','4---3---2---....']},
-  B:{d:'four', ch:[5,7,0,-3], lead:['5---6.7.5---3---','6---7.8.6---4---','7.5.7.8.7.5.3.5.','4---3---2-------']},
-  C:{d:'four', ch:[0,5,0,7],  lead:['5.6.7.8.7.6.5.6.','7.8.9.8.7.6.5.3.','5757686879798686','9---7---5-------']}}},
- {id:'slow', name:'Slow Burn', bpm:96, key:45, sc:MINOR, order:'IAABABCB', parts:{
+  A:{d:'funk', ch:[0,-3,5,7], lead:['0.2.3...3.2.0...','3.4.5...5.4.3...','2.3.5.3.2.3.5...','4---3---2---....']},
+  B:{d:'funk', ch:[5,7,0,-3], lead:['5---6.7.5---3---','6---7.8.6---4---','7.5.7.8.7.5.3.5.','4---3---2-------']},
+  C:{d:'funk', ch:[0,5,0,7],  lead:['5.6.7.8.7.6.5.6.','7.8.9.8.7.6.5.3.','5757686879798686','9---7---5-------']}}},
+ {id:'slow', name:'Slow Burn', g:'Blues shuffle', bpm:92, key:45, sc:BLUES, kit:{lead:'gtr', bass:'walk', rhy:'organ', sw8:0.67}, order:'IAABABCB', parts:{
   I:{d:'half', ch:[0,0,0,0],  lead:['0-------3-------','2-------1-------','0-------3-------','4-------5-------']},
-  A:{d:'half', ch:[0,-2,-4,-2],lead:['0...3...4.3.2...','1...2...3.2.1...','0...2...3.2.0...','1...3...4---5---']},
-  B:{d:'rock', ch:[-4,-2,0,0],lead:['5...4.3.5...4.3.','6...5.4.6...5.4.','7---5---4.5.7---','5---........4.3.']},
-  C:{d:'rock', ch:[-4,-2,0,0],lead:['5.6.7.6.5.4.3.4.','6.7.8.7.6.5.4.5.','9---8---7.8.9---','7.5.4.5.7-------']}}},
- {id:'red', name:'Redline', bpm:150, key:38, sc:MINOR, order:'IAABAABCBB', parts:{
+  A:{d:'shuffle', ch:[0,-2,-4,-2],lead:['0...3...4.3.2...','1...2...3.2.1...','0...2...3.2.0...','1...3...4---5---']},
+  B:{d:'shuffle', ch:[-4,-2,0,0],lead:['5...4.3.5...4.3.','6...5.4.6...5.4.','7---5---4.5.7---','5---........4.3.']},
+  C:{d:'shuffle', ch:[-4,-2,0,0],lead:['5.6.7.6.5.4.3.4.','6.7.8.7.6.5.4.5.','9---8---7.8.9---','7.5.4.5.7-------']}}},
+ {id:'red', name:'Redline', g:'Speed metal', bpm:156, key:38, sc:HARM, kit:{lead:'gtr', bass:'eighth', rhy:'chug'}, order:'IAABAABCBB', parts:{
   I:{d:'four', ch:[0,0,0,0],  lead:['0.0.0.0.3.3.2.2.','0.0.0.0.4.4.3.3.','0.0.0.0.3.3.2.2.','5.4.3.2.5.4.3.2.']},
-  A:{d:'four', ch:[0,3,5,0],  lead:['0..0..3.0..0..4.','1..1..3.1..1..5.','2..2..4.2..2..6.','5.4.3.2.3---....']},
-  B:{d:'rock', ch:[-4,-2,0,0],lead:['5.5.7.5.6.5.4.3.','6.6.8.6.7.6.5.4.','7.7.9.7.8.7.5.4.','5---5---7---5---']},
-  C:{d:'four', ch:[0,0,5,5],  lead:['5757575768686868','9.8.7.6.5.6.7.8.','6868686879797979','9.8.7.6.5---5---']}}},
- {id:'drift', name:'Zero-G Drift', bpm:104, key:41, sc:MAJOR, order:'IAABABCBB', parts:{
+  A:{d:'rock', ch:[0,3,5,0],  lead:['0..0..3.0..0..4.','1..1..3.1..1..5.','2..2..4.2..2..6.','5.4.3.2.3---....']},
+  B:{d:'dbl', ch:[-4,-2,0,0],lead:['5.5.7.5.6.5.4.3.','6.6.8.6.7.6.5.4.','7.7.9.7.8.7.5.4.','5---5---7---5---']},
+  C:{d:'dbl', ch:[0,0,5,5],  lead:['5757575768686868','9.8.7.6.5.6.7.8.','6868686879797979','9.8.7.6.5---5---']}}},
+ {id:'drift', name:'Zero-G Drift', g:'Lo-fi hip hop', bpm:84, key:41, sc:MAJOR, kit:{lead:'keys', bass:'sub', rhy:'pad', drum:'808', sw:0.24}, order:'IAABABCBB', parts:{
   I:{d:'half', ch:[0,0,5,5],  lead:['0-------2-------','4-------2-------','0---2---4---5---','4-------........']},
-  A:{d:'rock', ch:[0,5,-3,7], lead:['0.2.4...2.0.2...','4.5.4...2.4.5...','2.4.5.4.2.0.2...','4---5---4---2---']},
-  B:{d:'four', ch:[5,0,7,-3], lead:['7---5.4.5---4---','7---5.4.2---4---','5.7.8.7.5.4.5.7.','9---7---5-------']},
-  C:{d:'four', ch:[0,7,5,7],  lead:['5.7.5.4.5.7.8.7.','9.8.7.5.7.8.9.8.','5757878798987878','9---8---7---5---']}}},
- {id:'nova', name:'Supernova', bpm:138, key:39, sc:MINOR, order:'IAABAABCBB', parts:{
-  I:{d:'four', ch:[0,0,-2,-2], lead:['0...3...0...4...','0...3...0...5...','2...4...2...5...','5.4.3.2.3---....']},
-  A:{d:'rock', ch:[0,-2,-4,-2],lead:['0.3.0.4.0.3.2...','1.3.1.4.1.3.2...','0.2.0.3.0.2.1...','2.3.4.5.4---3---']},
-  B:{d:'four', ch:[0,3,-4,-2], lead:['7---5---7.8.7.5.','8---7---5.7.8---','5---4---5.7.5.4.','7---8---9-------']},
-  C:{d:'four', ch:[0,0,-4,-2], lead:['5858585879797979','9.8.7.5.7.8.9.8.','4747474758585858','9---8---7.8.9---']}}}
+  A:{d:'boom', ch:[0,5,-3,7], lead:['0.2.4...2.0.2...','4.5.4...2.4.5...','2.4.5.4.2.0.2...','4---5---4---2---']},
+  B:{d:'boom', ch:[5,0,7,-3], lead:['7---5.4.5---4---','7---5.4.2---4---','5.7.8.7.5.4.5.7.','9---7---5-------']},
+  C:{d:'boom', ch:[0,7,5,7],  lead:['5.7.5.4.5.7.8.7.','9.8.7.5.7.8.9.8.','5757878798987878','9---8---7---5---']}}},
+ {id:'nova', name:'Supernova', g:'Drum and bass', bpm:164, key:39, sc:DORIAN, kit:{lead:'synth', bass:'sub', rhy:'pad', drum:'808'}, order:'IAABAABCBB', parts:{
+  I:{d:'half', ch:[0,0,-2,-2], lead:['0...3...0...4...','0...3...0...5...','2...4...2...5...','5.4.3.2.3---....']},
+  A:{d:'break', ch:[0,-2,-4,-2],lead:['0.3.0.4.0.3.2...','1.3.1.4.1.3.2...','0.2.0.3.0.2.1...','2.3.4.5.4---3---']},
+  B:{d:'break', ch:[0,3,-4,-2], lead:['7---5---7.8.7.5.','8---7---5.7.8---','5---4---5.7.5.4.','7---8---9-------']},
+  C:{d:'break', ch:[0,0,-4,-2], lead:['5858585879797979','9.8.7.5.7.8.9.8.','4747474758585858','9---8---7.8.9---']}}}
 ];
 /* the sound check: a guided lesson. One part per idea, with a caption on screen. Not on the leaderboard. */
 var TUT = {id:'tut', name:'Sound Check', bpm:92, key:45, sc:MINOR, order:'IABDE', stars:[3], enGain:0.5,
@@ -312,7 +312,12 @@ var TUT = {id:'tut', name:'Sound Check', bpm:92, key:45, sc:MINOR, order:'IABDE'
 var DRUMS = {
  rock:{k:'x.....x.x.......',s:'....x.......x...',h:'x.x.x.x.x.x.x.x.'},
  four:{k:'x...x...x...x...',s:'....x.......x...',h:'..x...x...x...x.'},
- half:{k:'x.........x.....',s:'........x.......',h:'x...x...x...x...'}
+ half:{k:'x.........x.....',s:'........x.......',h:'x...x...x...x...'},
+ funk:{k:'x..x..x...x..x..',s:'....x..x....x...',h:'xxxxxxxxxxxxxxxx'},
+ shuffle:{k:'x.......x.x.....',s:'....x.......x...',h:'x.xxx.xxx.xxx.xx'},
+ dbl:{k:'xxxxxxxxxxxxxxxx',s:'....x.......x...',h:'x...x...x...x...'},
+ boom:{k:'x......x..x.....',s:'....x.......x...',h:'x.x.x.x.x.x.x.x.'},
+ 'break':{k:'x.........x.....',s:'....x..x.x..x...',h:'x.x.x.x.x.x.x.x.'}
 };
 /* chord: 0 none, 1 on the first beat of chorus/solo bars, 2 on every long chorus/solo note */
 var DIFFS = [{n:'Easy',lanes:3,every:4,ahead:2.0,chord:0,fail:false},
@@ -360,7 +365,8 @@ function sky(t){
 
 /* ---------- build a song: audio events + note chart ---------- */
 function build(song, df, mirror){
-  var sd = 60/song.bpm/4, ev = [], lead = [], secs = [], t, i;
+  var sd = 60/song.bpm/4, ev = [], lead = [], secs = [], t, i, kit = song.kit || {}, SL = song.sc.length, third = song.sc.indexOf(3) >= 0 ? 3 : 4;
+  function note(ix){ return song.key + 24 + song.sc[ix % SL] + 12*Math.floor(ix/SL); }
   for (i = 4; i >= 1; i--) ev.push({t:-i*4*sd, k:'h', v:1});            // count-in
   song.order.split('').forEach(function(pc, pi){
     var p = song.parts[pc], dr = DRUMS[p.d], big = pc == 'B' || pc == 'C', last = pc == 'B' && pi >= song.order.length - 2;
@@ -368,20 +374,30 @@ function build(song, df, mirror){
     if (pi) ev.push({t:pi*64*sd, k:'c'});
     for (var b = 0; b < 4; b++){
       var bt = (pi*4+b)*16*sd, root = song.key + p.ch[b], fill = b == 3;
-      if (pc == 'B') ev.push({t:bt, k:'p', m:root+12, d:16*sd});
+      if (pc == 'B') ev.push({t:bt, k:'p', m:root+12, th:third, d:16*sd});
       for (var s = 0; s < 16; s++){
-        t = bt + s*sd;
+        t = bt + s*sd + (s % 2 ? (kit.sw || 0)*sd : 0) + (s % 4 == 2 ? (kit.sw8 || 0)*sd : s % 4 == 3 ? (kit.sw8 || 0)*sd*0.5 : 0);   // swing: late off-beats
         if (dr.k[s] == 'x') ev.push({t:t, k:'k'});
         if (fill && s >= 12){ if (s < 14) ev.push({t:t, k:'s', v:0.4 + (s-12)*0.12}); else ev.push({t:t, k:'t', f:s == 14 ? 150 : 105}); }   // fill into the next part: two snares, two toms
         else { if (dr.s[s] == 'x'){ ev.push({t:t, k:'s'}); if (big) ev.push({t:t, k:'cl'}); }
           if (dr.h[s] == 'x') ev.push({t:t, k:'h', v:s % 4 == 0 ? 0.22 : 0.11}); if (big && s % 4 == 2) ev.push({t:t, k:'o'}); }
-        if (s % 2 == 0){ ev.push({t:t, k:'b', m:root + (s == 14 ? 7 : big && s % 4 == 2 ? 12 : 0), d:sd*1.6}); ev.push({t:t, k:'r', m:root+12, d:sd*(pc == 'B' ? 1.9 : 1.2)}); }
+        var bs = kit.bass || 'eighth', rh = kit.rhy || 'power';                 // each genre has its own bass line and backing
+        if (bs == 'eighth'){ if (s % 2 == 0) ev.push({t:t, k:'b', m:root + (s == 14 ? 7 : big && s % 4 == 2 ? 12 : 0), d:sd*1.6}); }
+        else if (bs == 'oct16') ev.push({t:t, k:'b', m:root + (s % 2 ? 12 : 0), d:sd*0.9});
+        else if (bs == 'funk'){ if ('x..x..x.x...x.xx'[s] == 'x') ev.push({t:t, k:'b', m:root + (s % 8 == 6 || s == 15 ? 12 : 0), d:sd*0.8}); }
+        else if (bs == 'walk'){ if (s % 4 == 0) ev.push({t:t, k:'b', m:root + [0, third, 7, third == 3 ? 10 : 9][s/4], d:sd*3.6}); }
+        else if (bs == 'sub'){ if (s == 0 || s == 10) ev.push({t:t, k:'b', m:root, d:sd*(s ? 5 : 9)}); }
+        if (rh == 'power'){ if (s % 2 == 0) ev.push({t:t, k:'r', m:root+12, d:sd*(pc == 'B' ? 1.9 : 1.2)}); }
+        else if (rh == 'chug') ev.push({t:t, k:'r', m:root+12, d:sd*(s % 4 == 0 ? 0.9 : 0.5)});
+        else if (rh == 'stab'){ if (s % 4 == 2 || (big && s % 8 == 7)) ev.push({t:t, k:'st', m:root+12, th:third, d:sd*0.8}); }
+        else if (rh == 'arp') ev.push({t:t, k:'a', m:root + 12 + [0, third, 7, 12][s % 4] + (big && s % 8 >= 4 ? 12 : 0), d:sd*0.9});
+        else if ((rh == 'pad' || rh == 'organ') && s == 0 && pc != 'B') ev.push({t:t, k:'p', m:root+12, th:third, d:16*sd});
         var c = p.lead[b][s];
         if (c >= '0' && c <= '9'){
           var n = 1; while (p.lead[b][s+n] == '-') n++;
-          var ix = +c, m = song.key + 24 + song.sc[ix%5] + 12*Math.floor(ix/5);
+          var ix = +c, m = note(ix);
           ev.push({t:t, k:'l', m:m, d:n*sd, vib:n >= 4});
-          if (last) ev.push({t:t, k:'l2', m:song.key + 24 + song.sc[(ix+2)%5] + 12*Math.floor((ix+2)/5), d:n*sd, vib:n >= 4});   // closing choruses: a harmony line two scale steps up
+          if (last) ev.push({t:t, k:'l2', m:note(ix+2), d:n*sd, vib:n >= 4});   // closing choruses: a harmony line two scale steps up
           lead.push({t:t, m:m, step:s, n:n, pi:pi, bar:b, pc:pc});
         }
       }
@@ -431,6 +447,8 @@ function audio(){
   var dl = ctx.createDelay(1), fb = ctx.createGain(), wet = ctx.createGain();   // echo on the lead
   dl.delayTime.value = 0.33; fb.gain.value = 0.3; wet.gain.value = 0.22;
   bus.lead.out.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(master); bus.echo = dl;
+  var cl = ctx.createGain(), clp = ctx.createBiquadFilter(); cl.gain.value = 0.5; clp.type = 'lowpass'; clp.frequency.value = 4200;   // undistorted lead (synth, keys, clean guitar), muted on a miss like the guitar
+  cl.connect(clp); clp.connect(master); clp.connect(dl); bus.clean = cl;
 }
 function hz(m){return 440*Math.pow(2,(m-69)/12)}
 function tone(type, f, t, dur, peak, dest, f2, vib){
@@ -448,25 +466,44 @@ function noise(t, dur, peak, type, f, att, dest){
   g.gain.exponentialRampToValueAtTime(0.001, t+dur);
   s.connect(fl); fl.connect(g); g.connect(dest || bus.master); s.start(t, Math.random()*0.5); s.stop(t+dur+0.02);
 }
+function lead(e, t, vol){       // the melody, voiced by the song's genre
+  var kd = (G.song && G.song.kit && G.song.kit.lead) || 'gtr', f = hz(e.m), d = e.d*1.3 + 0.12, c = bus.clean;
+  if (kd == 'gtr'){ tone('sawtooth', f, t, d, 0.7*vol, bus.lead.inp, 0, e.vib); tone('square', f*1.004, t, d, 0.25*vol, bus.lead.inp, 0, e.vib); }
+  else if (kd == 'synth'){ tone('sawtooth', f*0.996, t, d, 0.26*vol, c, 0, e.vib); tone('sawtooth', f*1.004, t, d, 0.26*vol, c, 0, e.vib); tone('square', f/2, t, d, 0.14*vol, c); }
+  else if (kd == 'pluck'){ d = Math.min(d, 0.32); tone('triangle', f, t, d, 0.6*vol, c); tone('square', f, t, 0.06, 0.2*vol, c); tone('sine', f*2, t, d*0.6, 0.15*vol, c); }
+  else if (kd == 'keys'){ tone('sine', f, t, d*1.5, 0.55*vol, c); tone('sine', f*2, t, d*0.7, 0.16*vol, c); tone('triangle', f*4, t, 0.09, 0.08*vol, c); }
+}
 function play(e, t){
-  if (e.k == 'k'){ tone('sine', 170, t, 0.26, 1.0, bus.master, 40); tone('triangle', 110, t, 0.05, 0.5, bus.master, 60); noise(t, 0.012, 0.35, 'highpass', 3000);
+  var kit = (G.song && G.song.kit) || {}, dk = kit.drum;
+  if (e.k == 'k'){
+    if (dk == '808') tone('sine', 125, t, 0.45, 1.0, bus.master, 36); else { tone('sine', 170, t, 0.26, 1.0, bus.master, 40); tone('triangle', 110, t, 0.05, 0.5, bus.master, 60); }
+    noise(t, 0.012, 0.35, 'highpass', 3000);
     bus.duck.gain.cancelScheduledValues(t); bus.duck.gain.setValueAtTime(0.45, t); bus.duck.gain.linearRampToValueAtTime(1, t + 0.19); }
-  else if (e.k == 's'){ var v = e.v || 0.55; noise(t, 0.2, v, 'bandpass', 1900); noise(t, 0.09, v*0.6, 'highpass', 5200); tone('triangle', 195, t, 0.11, 0.45, bus.master, 130); }
+  else if (e.k == 's'){ var v = e.v || 0.55;
+    if (dk == 'gate'){ noise(t, 0.34, v, 'bandpass', 1500); noise(t, 0.3, v*0.5, 'highpass', 4000); tone('triangle', 180, t, 0.12, 0.5, bus.master, 110); }
+    else if (dk == '808'){ noise(t, 0.16, v*0.8, 'highpass', 2200); [0, 0.012].forEach(function(o){ noise(t + o, 0.1, 0.3, 'bandpass', 1200); }); }
+    else { noise(t, 0.2, v, 'bandpass', 1900); noise(t, 0.09, v*0.6, 'highpass', 5200); tone('triangle', 195, t, 0.11, 0.45, bus.master, 130); } }
   else if (e.k == 'cl'){ [0, 0.011, 0.023].forEach(function(o){ noise(t + o, 0.09, 0.3, 'bandpass', 1300); }); }
   else if (e.k == 't') tone('sine', e.f, t, 0.2, 0.8, bus.master, e.f*0.55);
   else if (e.k == 'h') noise(t, 0.04, e.v == 1 ? 0.4 : e.v || 0.16, 'highpass', 7000);
   else if (e.k == 'o') noise(t, 0.2, 0.13, 'highpass', 8200);
   else if (e.k == 'c') noise(t, 1.4, 0.3, 'highpass', 5000);
   else if (e.k == 'cheer') cheer(t);
-  else if (e.k == 'b'){ tone('sawtooth', hz(e.m), t, e.d, 0.34, bus.duck); tone('sine', hz(e.m), t, e.d, 0.3, bus.duck); }
-  else if (e.k == 'p'){ [0,7,12].forEach(function(i){ tone('triangle', hz(e.m+i), t, e.d, 0.09, bus.duck); }); }
+  else if (e.k == 'b'){
+    if (kit.bass == 'sub'){ tone('sine', hz(e.m), t, e.d, 0.6, bus.duck); tone('sawtooth', hz(e.m)*1.01, t, e.d, 0.12, bus.duck); tone('sawtooth', hz(e.m)*0.99, t, e.d, 0.12, bus.duck); }
+    else if (kit.bass == 'funk'){ tone('square', hz(e.m), t, e.d, 0.3, bus.duck); tone('sine', hz(e.m), t, e.d, 0.35, bus.duck); noise(t, 0.015, 0.2, 'bandpass', 2500); }
+    else if (kit.bass == 'walk'){ tone('sine', hz(e.m), t, e.d, 0.6, bus.duck); tone('triangle', hz(e.m)*2, t, e.d*0.5, 0.15, bus.duck); }
+    else { tone('sawtooth', hz(e.m), t, e.d, 0.34, bus.duck); tone('sine', hz(e.m), t, e.d, 0.3, bus.duck); } }
+  else if (e.k == 'p'){ var org = kit.rhy == 'organ'; [0, e.th || 7, 7, 12].forEach(function(i){ tone(org ? 'sine' : 'triangle', hz(e.m+i), t, e.d, org ? 0.1 : 0.08, bus.duck); if (org) tone('sine', hz(e.m+i)*2, t, e.d, 0.04, bus.duck); }); }
+  else if (e.k == 'st'){ [0, e.th, 7, 10].forEach(function(i){ tone('triangle', hz(e.m+i), t, e.d, 0.13, bus.duck); tone('square', hz(e.m+i), t, 0.05, 0.05, bus.duck); }); }
+  else if (e.k == 'a') tone('square', hz(e.m), t, e.d, 0.07, bus.duck);
   else if (e.k == 'r'){ tone('sawtooth', hz(e.m), t, e.d, 0.3, bus.rhythm.inp); tone('sawtooth', hz(e.m+7), t, e.d, 0.3, bus.rhythm.inp); }
-  else if (e.k == 'l'){ tone('sawtooth', hz(e.m), t, e.d*1.3+0.12, 0.7, bus.lead.inp, 0, e.vib); tone('square', hz(e.m)*1.004, t, e.d*1.3+0.12, 0.25, bus.lead.inp, 0, e.vib); }
-  else if (e.k == 'l2') tone('sawtooth', hz(e.m), t, e.d*1.3+0.12, 0.32, bus.lead.inp, 0, e.vib);
+  else if (e.k == 'l') lead(e, t, 1);
+  else if (e.k == 'l2') lead(e, t, 0.45);
 }
 function cheer(t){ noise(t, 2.2, 0.22, 'bandpass', 1300, 0.35); noise(t, 1.8, 0.1, 'highpass', 4000, 0.5); }
 function clank(){ var t = ctx.currentTime; noise(t, 0.07, 0.35, 'bandpass', 500); tone('square', 92, t, 0.07, 0.25, bus.master); }
-function leadOn(on){ bus.lead.out.gain.setTargetAtTime(on ? 0.42 : 0, ctx.currentTime, 0.015); }
+function leadOn(on){ bus.lead.out.gain.setTargetAtTime(on ? 0.42 : 0, ctx.currentTime, 0.015); bus.clean.gain.setTargetAtTime(on ? 0.5 : 0, ctx.currentTime, 0.015); }
 function masterVol(v){           // v = 0 fades out; otherwise silence for 0.45 s (so leftovers of the last song are not heard), then on
   var g = bus.master.gain, t = ctx.currentTime; g.cancelScheduledValues(t);
   if (v){ g.setValueAtTime(0, t); g.setValueAtTime(v, t + 0.45); } else g.setTargetAtTime(0, t, 0.12);
@@ -895,7 +932,7 @@ function menu(){
   });
   SONGS.slice().sort(function(a, b){ return SONG_LV[a.id] - SONG_LV[b.id] }).forEach(function(s){
     var b = document.createElement('button'), r = me.b[s.id + diff], lk = lockLine(s, diff); b.className = 'song' + (lk ? ' lock' : '');
-    b.innerHTML = '<span>' + s.name + '<small>' + s.bpm + ' bpm</small></span>' + (lk ? '<span class="st">' + lk + '</span>' : r ? '<span class="st">' + starRow(r[1]) + (r[2] ? ' FC' : '') + '<br>' + fmt(r[0]) + '</span>' : '<span class="st go">PLAY</span>');
+    b.innerHTML = '<span>' + s.name + '<small>' + s.g + ' | ' + s.bpm + ' bpm</small></span>' + (lk ? '<span class="st">' + lk + '</span>' : r ? '<span class="st">' + starRow(r[1]) + (r[2] ? ' FC' : '') + '<br>' + fmt(r[0]) + '</span>' : '<span class="st go">PLAY</span>');
     b.onclick = function(){ if (!lk) start(s); else toast(songOpen(s) ? 'Earn 3 stars on ' + DIFFS[diff-1].n + ' to open ' + DIFFS[diff].n + ' for this song.' : s.name + ' opens at level ' + SONG_LV[s.id] + '. ' + fmt(lvXp(SONG_LV[s.id]) - C.x) + ' XP to go.'); };
     $('songs').appendChild(b);
   });
