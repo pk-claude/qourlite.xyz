@@ -4,7 +4,7 @@
 'use strict';
 var C = null;
 var RANKS = [[1, 'Deck Hand'], [3, 'Riff Pilot'], [6, 'Wing Shredder'], [10, 'Star Captain'], [15, 'Nova Commander'], [20, 'Storm Admiral']];
-var SONG_LV = { slow: 1, sun: 2, neon: 3, red: 5 }, GIG_LV = 3, MAX_LV = 30;
+var SONG_LV = { slow: 1, sun: 2, neon: 3, drift: 4, red: 6, nova: 8 }, GIG_LV = 3, MAX_LV = 30;
 var GOALS = [                                         // k: counter fed by each run; max: best single run counts, not the sum
   { t: 'Hit 120 Perfect notes', k: 'perf', n: 120 }, { t: 'Reach a 50-note streak', k: 'streak', n: 50, max: 1 },
   { t: 'Earn 8 stars', k: 'stars', n: 8 }, { t: 'Finish 3 songs', k: 'runs', n: 3 },

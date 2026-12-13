@@ -60,7 +60,7 @@ input::placeholder{color:#5a6a90}
 .seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:2px 0 6px}
 .seg button{font-family:'Orbitron',sans-serif;font-weight:600;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);padding:7px 0;border:1px solid #2a3a6a;border-radius:3px}
 .seg button.on{color:#04050d;background:var(--cy);border-color:var(--cy);box-shadow:0 0 14px #5fe1ff88}
-.song{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;text-align:left;font-weight:700;font-size:21px;line-height:1.1;color:#fff;padding:6px 0;border-top:1px solid #5fe1ff2e}
+.song{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;text-align:left;font-weight:700;font-size:20px;line-height:1.05;color:#fff;padding:4px 0;border-top:1px solid #5fe1ff2e}
 .song.tonight{border-top:0;padding-left:12px;background:linear-gradient(var(--mg),var(--gold)) left/3px 100% no-repeat}
 .star{display:inline-block;width:1em;height:1em;background:currentColor;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
 .star.off{opacity:.22}
@@ -208,7 +208,7 @@ input[type=range]{width:min(320px,80vw);accent-color:var(--cy)}
   <h2>Help and setup</h2>
   <div class="row"><button class="pedal red sm" id="bTut">Sound check (lesson)</button><button class="pedal sm" id="bSet">Sound timing</button><button class="pedal sm" id="bPad">Guitar</button></div>
   <ul>
-    <li><b>Hit</b> the lane as the note crosses the ring. Closer timing scores more: Perfect, Great, OK.</li>
+    <li><b>Hit</b> the lane as the note crosses the ring. Closer timing scores more. EARLY or LATE tells you which way you were off.</li>
     <li><b>Long notes</b> have a tail. Keep your finger down to the end of the tail for extra points.</li>
     <li><b>Chords</b> are two notes side by side. Hit both together.</li>
     <li><b>Streaks</b> raise your multiplier up to x4. A miss or stray tap resets it and silences the lead guitar.</li>
@@ -282,7 +282,17 @@ var SONGS = [
   I:{d:'four', ch:[0,0,0,0],  lead:['0.0.0.0.3.3.2.2.','0.0.0.0.4.4.3.3.','0.0.0.0.3.3.2.2.','5.4.3.2.5.4.3.2.']},
   A:{d:'four', ch:[0,3,5,0],  lead:['0..0..3.0..0..4.','1..1..3.1..1..5.','2..2..4.2..2..6.','5.4.3.2.3---....']},
   B:{d:'rock', ch:[-4,-2,0,0],lead:['5.5.7.5.6.5.4.3.','6.6.8.6.7.6.5.4.','7.7.9.7.8.7.5.4.','5---5---7---5---']},
-  C:{d:'four', ch:[0,0,5,5],  lead:['5757575768686868','9.8.7.6.5.6.7.8.','6868686879797979','9.8.7.6.5---5---']}}}
+  C:{d:'four', ch:[0,0,5,5],  lead:['5757575768686868','9.8.7.6.5.6.7.8.','6868686879797979','9.8.7.6.5---5---']}}},
+ {id:'drift', name:'Zero-G Drift', bpm:104, key:41, sc:MAJOR, order:'IAABABCBB', parts:{
+  I:{d:'half', ch:[0,0,5,5],  lead:['0-------2-------','4-------2-------','0---2---4---5---','4-------........']},
+  A:{d:'rock', ch:[0,5,-3,7], lead:['0.2.4...2.0.2...','4.5.4...2.4.5...','2.4.5.4.2.0.2...','4---5---4---2---']},
+  B:{d:'four', ch:[5,0,7,-3], lead:['7---5.4.5---4---','7---5.4.2---4---','5.7.8.7.5.4.5.7.','9---7---5-------']},
+  C:{d:'four', ch:[0,7,5,7],  lead:['5.7.5.4.5.7.8.7.','9.8.7.5.7.8.9.8.','5757878798987878','9---8---7---5---']}}},
+ {id:'nova', name:'Supernova', bpm:138, key:39, sc:MINOR, order:'IAABAABCBB', parts:{
+  I:{d:'four', ch:[0,0,-2,-2], lead:['0...3...0...4...','0...3...0...5...','2...4...2...5...','5.4.3.2.3---....']},
+  A:{d:'rock', ch:[0,-2,-4,-2],lead:['0.3.0.4.0.3.2...','1.3.1.4.1.3.2...','0.2.0.3.0.2.1...','2.3.4.5.4---3---']},
+  B:{d:'four', ch:[0,3,-4,-2], lead:['7---5---7.8.7.5.','8---7---5.7.8---','5---4---5.7.5.4.','7---8---9-------']},
+  C:{d:'four', ch:[0,0,-4,-2], lead:['5858585879797979','9.8.7.5.7.8.9.8.','4747474758585858','9---8---7.8.9---']}}}
 ];
 /* the sound check: a guided lesson. One part per idea, with a caption on screen. Not on the leaderboard. */
 var TUT = {id:'tut', name:'Sound Check', bpm:92, key:45, sc:MINOR, order:'IABDE', stars:[3], enGain:0.5,
@@ -501,7 +511,7 @@ function hit(n, T){
   n.hit = true; G.cnt[gi]++; G.combo++; G.best = Math.max(G.best, G.combo);
   G.score += gr.p*mult();
   G.rock = Math.min(1, G.rock + (gi == 0 ? 0.025 : 0.018)*(G.storm ? 2 : 1));
-  G.gr.push({lane:n.lane, txt:gr.n, c:gr.c, t:T});
+  G.gr.push({lane:n.lane, txt:gi ? (T < n.t ? 'EARLY' : 'LATE') : gr.n, c:gr.c, t:T});   // off-centre hits say which way, so the player can correct
   spark(n.lane, n.star ? '#fff' : COLORS[n.lane], 9);
   if (n.len){ G.hold[n.lane] = n; n.acc = Math.max(T, n.t); }
   if (n.star){ var p = G.phr[n.star]; p.hit++; if (!p.dead && p.hit == p.n){ G.en = Math.min(1, G.en + G.enGain); pop('STORM +' + Math.round(G.enGain*100) + '%', '#8ff', 28); } }
@@ -595,6 +605,7 @@ function finish(failed){
     if (failed) lines.push('The crowd walked out ' + Math.round(100*Math.max(0, now())/G.end) + '% of the way through. Easy has no crowd limit.');
     else if (fc) lines.push('FULL COMBO. Not one note missed.');
     else if (out.best) lines.push('New personal best.');
+    if (!failed && stars < 5) lines.push(([45,62,78,90][stars-1] - perf) + '% more timing accuracy earns ' + (stars+1) + ' stars.');
     lines = lines.concat(out.lines);
     if (d && d.auto && !d.self) lines.push(won ? 'You passed ' + d.name + ' on this song.' : d.name + ' is still ' + fmt(d.sc - sc) + ' ahead here. Run it back.');
     cr = career({stars:stars, fc:fc, failed:failed, perf:c[0], streak:G.best, storms:G.stormN, score:sc, best:out.best, won:won, rivalIsCrew:!!d && !d.self, diff:G.di, daily:!!G.opt.daily});
@@ -759,6 +770,9 @@ function hud(T){
   if (G.opt.mod && G.opt.mod != 'Straight'){ plate(gx, gy + gh + 24, gw, 20, 3, '#ffd166'); g2.fillStyle = '#04050d'; g2.font = '700 14px ' + FB; g2.fillText(G.opt.mod.toUpperCase(), cx, gy + gh + 39); }
   if (G.dare){                                                         // ahead or behind the dare-setter, live
     var dlt = sc - ghost(T), txt = 'vs ' + G.dare.name.toUpperCase() + '  ' + (dlt >= 0 ? '+' : '-') + fmt(Math.abs(dlt));
+    if (T > 4 && T < G.end - 3){ var ld = dlt >= 0;                      // call out every change of lead
+      if (G.lead !== undefined && ld != G.lead && T - (G.leadT || -9) > 4){ G.leadT = T; pop(ld ? (G.dare.self ? 'AHEAD OF YOUR BEST' : 'YOU TAKE THE LEAD') : (G.dare.self ? 'BEHIND YOUR BEST' : G.dare.name.toUpperCase() + ' PULLS AHEAD'), ld ? '#7dffb0' : '#ff5ad1', 26); }
+      G.lead = ld; }
     g2.font = '700 19px ' + FB; var w = g2.measureText(txt).width + 24;
     plate(W/2 - w/2, 112, w, 28, 6, dlt >= 0 ? '#0f7a4a' : '#b0246e'); g2.fillStyle = '#fff'; g2.fillText(txt, W/2, 132);
   }
@@ -921,7 +935,7 @@ $('bInvite').onclick = invite;
 $('bCrewEd').onclick = function(){ $('crewIn').value = ''; show('crewed') };
 $('bCrewOk').onclick = function(){ setCrew($('crewIn').value) };
 $('bCrewX').onclick = function(){ openBoard() };
-$('bJoin').onclick = function(){ if (setName($('nameIn').value)) show('menu'); else toast('Type a name first.'); };
+$('bJoin').onclick = function(){ if (!setName($('nameIn').value)) toast('Type a name first.'); else if (!LS('tut') && !Object.keys(S.me.b).length) start(TUT); else show('menu'); };   // a newcomer goes straight into the 60-second lesson
 $('bSet').onclick = function(){ setDelay(delay); show('set'); };
 $('delay').oninput = function(){ setDelay(+this.value) };
 $('bCal').onclick = calStart;

@@ -167,6 +167,21 @@ const falls = side(sg => { const m = new THREE.Mesh(gFall, mFall); m.scale.x = s
 const NP = 16, posts = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial({ color: 0x1a2440 }), NP); bg.add(posts);
 const lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial(nofog({ color: 0x6aa8ff })), NP); bg.add(lamps);
 
+/* raised hull detail: blocks of machinery along both shoulders, some with a lit strip, sliding past with the deck */
+const NG = 140, mGreeb = new THREE.MeshStandardMaterial({ color: 0x27325a, roughness: 0.4, metalness: 0.75 });
+const greeb = new THREE.InstancedMesh(box, mGreeb, NG); bg.add(greeb);
+const glow = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial({ color: 0x6aa8ff, toneMapped: false }), NG); bg.add(glow);
+const gd = []; for (let i = 0; i < NG / 2; i++) gd.push([0.06 + Math.random() * (SH - 0.36), 0.08 + Math.random() * 0.22, 0.04 + Math.random() * Math.random() * 0.3, 0.25 + Math.random() * 1.3, Math.random() * (D1 + 3), Math.random() < 0.4]);
+
+/* the gate's housing: a hull ring studded with lamps, and a spire either side */
+const mDark = new THREE.MeshBasicMaterial(nofog({ color: 0x10182f }));
+const ringH = new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.2, 6, 40), mDark); ringH.position.set(0, 2.0, -D1 * 1.12 - 0.1); bg.add(ringH);
+const NL = 16, ringL = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial(nofog({ color: 0x6aa8ff })), NL + 2); bg.add(ringL);
+for (let i = 0; i < NL; i++) { const a = (i + 0.5) / NL * Math.PI * 2; dummy0(ringL, i, Math.sin(a) * 3.3, 2.0 + Math.cos(a) * 3.3, -D1 * 1.12 + 0.15); }
+side(sg => { const m = new THREE.Mesh(new THREE.ConeGeometry(0.55, 7.5, 4), mDark); m.position.set(sg * 4.7, 2.6, -D1 * 1.1); return m; });
+dummy0(ringL, NL, 4.7, 6.45, -D1 * 1.1); dummy0(ringL, NL + 1, -4.7, 6.45, -D1 * 1.1);
+function dummy0(mesh, i, x, y, z) { const o = new THREE.Object3D(); o.position.set(x, y, z); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); }
+
 /* the gate ahead: a mirrored whirl of light around a black centre, with dashed rings turning inside it */
 const gateU = { uT: { value: 0 }, uC: { value: new THREE.Color() }, uI: { value: 1 } };
 const gate = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: gateU, vertexShader: VS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fragmentShader: `
@@ -320,6 +335,14 @@ function draw(T) {
     dummy.position.set(sg * (e - 0.12), 0.32, z); dummy.rotation.set(0, 0, -sg * 0.35); dummy.scale.set(0.05, 0.7, 0.5); dummy.updateMatrix(); posts.setMatrixAt(i, dummy.matrix);
     dummy.position.set(sg * e, 0.68, z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(0.7 + ph * (0.5 + G.rock)); dummy.updateMatrix(); lamps.setMatrixAt(i, dummy.matrix);
   }
+  const e0 = e - SH, run = T * D1 / A, len = D1 + 3;
+  for (let i = 0; i < NG; i++) {
+    const g = gd[i >> 1], sg = i & 1 ? 1 : -1, z = 3 - len + (g[4] + run) % len, x = sg * (e0 + g[0] + g[1] / 2);
+    dummy.rotation.set(0, 0, 0); dummy.position.set(x, g[2] / 2, z); dummy.scale.set(g[1], g[2], g[3]); dummy.updateMatrix(); greeb.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(x, g[2] + 0.006, z); dummy.scale.set(g[5] ? 0.025 : 0, 0.012, g[3] * 0.8); dummy.updateMatrix(); glow.setMatrixAt(i, dummy.matrix);
+  }
+  greeb.instanceMatrix.needsUpdate = true; glow.instanceMatrix.needsUpdate = true; glow.material.color.set(rc).multiplyScalar(0.6 + 0.6 * ph);
+  ringL.material.color.set(rc).multiplyScalar(0.7 + 0.6 * ph);
   posts.instanceMatrix.needsUpdate = true; lamps.instanceMatrix.needsUpdate = true;
   lamps.material.color.set(rc); mLip.color.set(rc).multiplyScalar(0.7 + 0.5 * ph);
   hullTex.offset.y = (T * D1 / A / 4) % 1; mHull.color.setScalar(0.75 + 0.35 * ph * (0.4 + G.rock));
