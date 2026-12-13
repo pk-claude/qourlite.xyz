@@ -14,7 +14,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .ov{position:fixed;inset:0;display:none;overflow:auto;touch-action:pan-y;background:var(--grain),radial-gradient(ellipse at 50% 0%,#3b2a21,#120e0c 75%)}
 .ov.on{display:block}
 .in{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;padding:18px 16px;text-align:center}
-.logo{font-family:'Alfa Slab One',serif;font-size:clamp(38px,12vw,62px);line-height:1;color:var(--cream);background:var(--grain),linear-gradient(#b52d31,#7d1a1d);padding:10px 20px 12px;border:3px solid var(--gold);border-radius:12px;transform:rotate(-2deg);box-shadow:0 7px 0 #0009,inset 0 0 0 2px #0004;text-shadow:3px 3px 0 #4a0d0f;letter-spacing:.03em}
+#menu .in{gap:9px;padding:8px 16px}
+.logo{font-family:'Alfa Slab One',serif;font-size:clamp(32px,10vw,56px);line-height:1;color:var(--cream);background:var(--grain),linear-gradient(#b52d31,#7d1a1d);padding:7px 18px 9px;border:3px solid var(--gold);border-radius:12px;transform:rotate(-2deg);box-shadow:0 7px 0 #0009,inset 0 0 0 2px #0004;text-shadow:3px 3px 0 #4a0d0f;letter-spacing:.03em}
 h2{margin:0;font-family:'Alfa Slab One',serif;font-weight:400;font-size:26px;color:var(--cream)}
 p{margin:0;color:#cdbfa3;font-size:17px;max-width:420px;line-height:1.3}
 button{font:inherit;color:inherit;border:0;cursor:pointer;background:none;padding:0}
@@ -33,9 +34,10 @@ input[type=text]{font:inherit;font-size:24px;font-weight:700;padding:10px 12px;b
 .pass .rk b{font-family:'Alfa Slab One',serif;font-weight:400;color:var(--ox)}
 .pass.big{border-top-width:14px}
 .av{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;font-style:normal;font-weight:700;color:#111;box-shadow:inset 0 -3px 0 #0003}
-.sticky{background:#ffe873;color:var(--ink);font-family:'Permanent Marker',cursive;font-size:17px;line-height:1.25;padding:12px 14px;transform:rotate(1.5deg);box-shadow:0 8px 14px #0008;width:min(360px,92%)}
+.sticky{background:#ffe873;color:var(--ink);font-family:'Permanent Marker',cursive;font-size:17px;line-height:1.2;padding:8px 14px;transform:rotate(1.5deg);box-shadow:0 8px 14px #0008;width:min(360px,92%)}
 .gig{width:min(420px,100%);padding:5px;background:repeating-linear-gradient(-45deg,#e9b82a 0 12px,#1b1512 12px 24px);border-radius:6px;box-shadow:0 6px 12px #0008}
 .gig button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;background:#1b1512;color:var(--cream);padding:8px 12px;text-align:left;border-radius:3px}
+.gig span{min-width:0;line-height:1.15}
 .gig b{display:block;color:#e9b82a;font-size:14px;letter-spacing:.12em}
 .gig small{display:block;font-size:14px;color:#cdbfa3}
 .gig em{font-style:normal;font-family:'Alfa Slab One',serif;color:#e9b82a;font-size:20px}
@@ -45,19 +47,31 @@ input[type=text]{font:inherit;font-size:24px;font-weight:700;padding:10px 12px;b
 .seg{display:flex;justify-content:center;gap:6px;margin:2px 0 4px}
 .seg button{font-family:'Permanent Marker',cursive;font-size:18px;color:#6b5d50;padding:2px 14px;border:2.5px solid transparent;border-radius:50%}
 .seg button.on{color:var(--ox);border-color:var(--ox);transform:rotate(-2deg)}
-.song{display:flex;width:100%;justify-content:space-between;align-items:center;text-align:left;font-family:'Permanent Marker',cursive;font-size:22px;color:var(--ink);padding:8px 0;border-top:1.5px dashed #1b151240}
+.song{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;text-align:left;font-family:'Permanent Marker',cursive;font-size:20px;line-height:1.1;color:var(--ink);padding:5px 0;border-top:1.5px dashed #1b151240}
+.song.tonight{border-top:0;padding-left:15px;background:repeating-linear-gradient(-45deg,#e9b82a 0 7px,#1b1512 7px 14px) left/8px 100% no-repeat}
+.star{display:inline-block;width:1em;height:1em;background:currentColor;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+.star.off{opacity:.22}
+.nav{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;width:min(420px,100%)}
+.nav .pedal{padding:10px 0;font-size:16px}
 .song small{display:block;font-family:'Barlow Condensed',sans-serif;font-size:14px;color:#6b5d50}
 .song .st{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:15px;color:var(--ox);border:2px solid var(--ox);border-radius:4px;padding:1px 7px;transform:rotate(-4deg);text-align:center;white-space:nowrap;line-height:1.1}
 .song .st.go{color:#fff;background:var(--ox)}
 #pause{position:fixed;top:10px;left:10px;display:none}
-#storm{position:fixed;top:54px;left:50%;margin-left:-74px;width:148px;display:none;padding:12px 0;font-family:'Alfa Slab One',serif;font-size:21px;letter-spacing:.08em;color:#04222a;background:linear-gradient(180deg,#d6ffff,#3cf);border:3px solid #fff;border-radius:12px;box-shadow:0 0 24px #3cf;animation:pu .5s infinite alternate}
+/* Storm trigger: under the charge tube on the right edge, where a thumb reaches it without leaving the lanes for long */
+#storm{position:fixed;top:calc(40% + 26px);right:5px;width:70px;height:70px;display:none;font-family:'Alfa Slab One',serif;font-size:13px;line-height:1.1;letter-spacing:.02em;color:#04222a;background:radial-gradient(circle at 50% 35%,#fff,#3cf 70%);border:3px solid #fff;border-radius:50%;box-shadow:0 0 24px #3cf;animation:pu .5s infinite alternate}
 @keyframes pu{to{box-shadow:0 0 46px #8ff;filter:brightness(1.2)}}
-#big{font-family:'Alfa Slab One',serif;font-size:44px;color:var(--gold);letter-spacing:.06em;line-height:1}
-#dStats{display:grid;grid-template-columns:auto auto;gap:2px 26px;text-align:left;background:var(--fiber),var(--paper);color:var(--ink);padding:12px 18px;box-shadow:0 8px 16px #0009;transform:rotate(-.6deg);font-size:19px}
-#dStats b{text-align:right}
+#big{font-family:'Alfa Slab One',serif;font-size:40px;color:var(--gold);letter-spacing:.06em;line-height:1;display:flex;gap:6px}
+#dVs{width:min(340px,100%);display:none;flex-direction:column;gap:5px;align-items:center}
+.stamp{font-family:'Alfa Slab One',serif;font-weight:400;font-size:25px;letter-spacing:.06em;color:#ff6b62;border:3px solid;border-radius:6px;padding:1px 14px;transform:rotate(-3deg);margin-bottom:4px}
+.stamp.won{color:#6fdc7f}
+.bar{display:grid;grid-template-columns:86px 1fr 70px;gap:8px;align-items:center;width:100%;font-weight:700;text-align:left}
+.bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar b{text-align:right}
+.bar i{height:12px;background:#0006;border-radius:2px;overflow:hidden}.bar u{display:block;height:100%;background:var(--gold)}.bar+.bar u{background:var(--ox)}
+#dStats{display:grid;grid-template-columns:auto auto auto auto;gap:1px 18px;text-align:left;background:var(--fiber),var(--paper);color:var(--ink);padding:12px 18px;box-shadow:0 8px 16px #0009;transform:rotate(-.6deg);font-size:19px}
+#dStats b{text-align:right}#dStats .w{grid-column:span 3}
 #dLines p{color:var(--cream);font-weight:700;margin:2px 0}
 input[type=range]{width:min(320px,80vw)}
-#padline{font-size:15px;color:#9fe0a8;min-height:18px}
+#padline{font-size:15px;color:#9fe0a8}
 .list{width:min(440px,100%);display:flex;flex-direction:column;gap:6px;align-items:stretch}
 .tabs{display:flex;gap:6px}
 .tabs button{padding:7px 14px;border-radius:8px 8px 0 0;background:#2b221c;color:#cdbfa3;font-weight:700;text-transform:uppercase;letter-spacing:.05em;font-size:16px}
@@ -65,6 +79,8 @@ input[type=range]{width:min(320px,80vw)}
 .rowp{display:grid;grid-template-columns:30px 34px 1fr auto;align-items:center;gap:10px;text-align:left;background:var(--fiber),var(--paper);color:var(--ink);padding:7px 12px;box-shadow:0 3px 6px #0007}
 .rowp.me{outline:3px solid var(--gold);outline-offset:-3px}
 .rowp .pos{font-family:'Alfa Slab One',serif;font-weight:400;font-size:21px;color:var(--ox);text-align:center}
+.rowp .pos.p1{color:#b8860b}.rowp .pos.p0{color:#6b5d50}
+.rowp .nm em{font-style:normal;font-size:12px;letter-spacing:.08em;background:var(--gold);color:var(--ink);border-radius:3px;padding:0 5px;vertical-align:2px}
 .rowp .nm{font-weight:700;font-size:21px;line-height:1.05;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rowp small{display:block;font-weight:500;font-size:14px;color:#6b5d50}
 .rowp .pts{font-weight:700;font-size:21px;text-align:right;position:relative;min-width:84px}
@@ -77,7 +93,7 @@ input[type=range]{width:min(320px,80vw)}
 .empty,.hint,.warn{font-size:16px;color:#a8997f;padding:6px 0}
 .warn{color:#ffb86b}.h2h{font-weight:700;color:var(--cream)}
 #how ul{text-align:left;max-width:430px;margin:0;padding-left:20px;color:#e6dcc4;font-size:17px;line-height:1.3}
-#how li{margin-bottom:6px}#how b{color:var(--gold)}
+#how li{margin-bottom:5px}#how b{color:var(--gold)}
 #tap{width:150px;height:150px;border-radius:50%;font-size:26px;font-weight:700;background:var(--ox);color:#fff;display:none;box-shadow:0 6px 0 #000}
 #toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,80px);background:var(--paper);color:var(--ink);font-weight:700;padding:10px 16px;border-radius:8px;box-shadow:0 6px 16px #000a;transition:transform .25s;z-index:9;max-width:90vw;text-align:center}
 #toast.on{transform:translate(-50%,0)}
@@ -95,20 +111,17 @@ input[type=range]{width:min(320px,80vw)}
   <div class="logo">RIFFSTORM</div>
   <button class="pass" id="pass"></button>
   <button class="sticky" id="tutNote">New here? Tap this note for a 60-second sound check. It teaches every move.</button>
-  <div class="gig"><button id="gigB"></button></div>
+  <div class="gig" id="next"><button id="nextB"></button></div>
   <div class="paper">
     <div class="tape">SET LIST</div>
+    <div id="gigRow"></div>
     <div class="seg" id="diff"></div>
     <div id="songs"></div>
   </div>
-  <div class="row">
-    <button class="pedal red" id="bBoard">Leaderboard</button>
+  <div class="nav">
+    <button class="pedal red" id="bBoard">Board</button>
     <button class="pedal" id="bDares">Dares<i class="badge" id="dBadge"></i></button>
-  </div>
-  <div class="row">
-    <button class="pedal sm" id="bHow">How to play</button>
-    <button class="pedal sm" id="bSet">Sound timing</button>
-    <button class="pedal sm" id="bPad">Guitar</button>
+    <button class="pedal" id="bHow">Help</button>
   </div>
   <div id="padline"></div>
 </div></div>
@@ -127,7 +140,7 @@ input[type=range]{width:min(320px,80vw)}
   <div class="tabs"><button id="tab_week">This week</button><button id="tab_all">All time</button><button id="tab_day">Tonight's gig</button></div>
   <p id="bSub"></p>
   <div class="list" id="bl"></div>
-  <p class="hint">Tap a player to see their runs and dare them.</p>
+  <p class="hint" id="bHint"></p>
   <div class="row"><button class="pedal sm" id="bInvite">Invite people</button><button class="pedal sm" id="bCrewEd">Switch crew</button><button class="pedal" id="bBoardX">Back</button></div>
   <div id="invBox"><p>Send this link. Anyone who opens it lands in your crew:</p><input type="text" id="invUrl" readonly></div>
 </div></div>
@@ -151,20 +164,21 @@ input[type=range]{width:min(320px,80vw)}
 </div></div>
 
 <div class="ov" id="how"><div class="in">
-  <h2>How to play</h2>
+  <h2>Help and setup</h2>
+  <div class="row"><button class="pedal red sm" id="bTut">Sound check (lesson)</button><button class="pedal sm" id="bSet">Sound timing</button><button class="pedal sm" id="bPad">Guitar</button></div>
   <ul>
     <li><b>Hit</b> the lane as the note crosses the ring. Closer timing scores more: Perfect, Great, OK.</li>
     <li><b>Long notes</b> have a tail. Keep your finger down to the end of the tail for extra points.</li>
     <li><b>Chords</b> are two notes side by side. Hit both together.</li>
     <li><b>Streaks</b> raise your multiplier up to x4. A miss or stray tap resets it and silences the lead guitar.</li>
-    <li><b>White star notes</b> come in runs. Hit the whole run to charge Storm. At half charge, press STORM (space bar, or Select on a guitar) to double your multiplier.</li>
+    <li><b>White star notes</b> come in runs. Hit the whole run to charge Storm. At half charge the round STORM button lights up on the right: press it (space bar, or Select on a guitar) to double your multiplier.</li>
     <li><b>The crowd needle</b> rises with hits and falls with misses. On Medium and Hard, an empty needle ends the song.</li>
     <li><b>Leaderboard:</b> your best score on each song adds up. The weekly board resets every Monday.</li>
     <li><b>Tonight's gig:</b> one song with one twist, the same for everybody, new every day.</li>
-    <li><b>Dares:</b> send your score to one player or the whole crew. They play against your pace.</li>
+    <li><b>Chase and dare:</b> tap a player on the board. Chase plays a song against their best, with a live ahead / behind readout. Dare sends your score for them to beat.</li>
     <li><b>Guitar:</b> hold the fret, then strum. The highest fret you hold must be the note; chords need exactly those frets.</li>
   </ul>
-  <div class="row"><button class="pedal red" id="bTut">Play the sound check</button><button class="pedal" id="bHowOk">Got it</button></div>
+  <button class="pedal" id="bHowOk">Back</button>
 </div></div>
 
 <div class="ov" id="paused"><div class="in">
@@ -175,6 +189,7 @@ input[type=range]{width:min(320px,80vw)}
 <div class="ov" id="done"><div class="in">
   <div class="tape" id="dTitle"></div>
   <div id="big"></div>
+  <div id="dVs"></div>
   <div id="dLines"></div>
   <div id="dStats"></div>
   <div class="row"><button class="pedal red" id="bAgain">Play again</button><button class="pedal" id="bDare">Dare the crew</button></div>
@@ -251,7 +266,7 @@ var DIFFS = [{n:'Easy',lanes:3,every:4,ahead:2.0,chord:0,fail:false},
 var COLORS = ['#3ddc5a','#ff4d4d','#ffd83d','#4d9bff','#ff9a3d'];
 var NAMES = ['GREEN','RED','YELLOW','BLUE','ORANGE'];
 var SECT = {I:'INTRO', A:'VERSE', B:'CHORUS', C:'SOLO'};
-var RAIL = ['#cdbfa3','#ffd83d','#ff9a3d','#ff4d8d'];
+var RAIL = ['#cdbfa3','#e9b82a','#ff8a2a','#ff4a36'];      // multiplier x1..x4: nickel, brass, amber, red hot
 var GRADES = [{n:'PERFECT',w:0.045,p:100,c:'#8ff'},{n:'GREAT',w:0.08,p:70,c:'#9f9'},{n:'OK',w:0.11,p:40,c:'#ffd83d'}];
 var WIN = 0.11, K = 3, FB = "'Barlow Condensed',system-ui,sans-serif", FD = "'Alfa Slab One',system-ui,serif";
 
@@ -311,7 +326,7 @@ function build(song, df, mirror){
     var star = ((song.stars ? song.stars.indexOf(n.pi) >= 0 : n.pi >= 1) && n.bar == 2) ? n.pi : 0;
     notes.push({t:n.t, lane:l, len:len, star:star, solo:solo});
     if (len && (n.pc == 'B' || n.pc == 'C') && (df.chord == 2 ? n.step % 8 == 0 : df.chord == 1 && n.step == 0))
-      notes.push({t:n.t, lane:l+2 < df.lanes ? l+2 : l-2, len:len, star:star, solo:solo});
+      notes.push({t:n.t, lane:l+2 < df.lanes ? l+2 : l >= 2 ? l-2 : l+1, len:len, star:star, solo:solo});     // never off the board (3 lanes, middle note)
   });
   if (mirror) notes.forEach(function(n){ n.lane = df.lanes-1-n.lane });
   notes.sort(function(a,b){return a.t-b.t || a.lane-b.lane});
@@ -494,25 +509,31 @@ function finish(failed){
   var perf = Math.round(100*(c[0] + c[1]*0.7 + c[2]*0.4)/tot), fc = !failed && c[3] == 0;
   var stars = failed ? 0 : perf >= 90 ? 5 : perf >= 78 ? 4 : perf >= 62 ? 3 : perf >= 45 ? 2 : 1;
   while (G.pace.length < 16) G.pace.push(sc);
-  var lines = [];
+  var lines = [], out = {lines:[]}, d = tut ? null : G.dare;
   if (tut){ LS('tut', 1); lines.push('You know every move now. Pick a song from the set list.'); }
   else {
-    var out = record({key:G.song.id + G.di, score:sc, stars:stars, fc:fc, pace:G.pace, failed:failed, daily:!!G.opt.daily, dare:G.dare});
+    out = record({key:G.song.id + G.di, score:sc, stars:stars, fc:fc, pace:G.pace, failed:failed, daily:!!G.opt.daily, dare:G.dare});
     if (failed) lines.push('The crowd walked out ' + Math.round(100*Math.max(0, now())/G.end) + '% of the way through. Easy has no crowd limit.');
     else if (fc) lines.push('FULL COMBO. Not one note missed.');
     else if (out.best) lines.push('New personal best.');
     lines = lines.concat(out.lines);
   }
+  G.won = !!out.won;
   $('dTitle').textContent = tut ? 'SOUND CHECK COMPLETE' : G.song.name.toUpperCase() + ' | ' + G.df.n.toUpperCase() + (G.opt.mod && G.opt.mod != 'Straight' ? ' | ' + G.opt.mod.toUpperCase() : '');
-  $('big').textContent = failed ? 'BOOED OFF' : '*****'.slice(0, stars) + '-----'.slice(stars);
+  if (failed) $('big').textContent = 'BOOED OFF'; else $('big').innerHTML = starRow(stars);
+  $('dVs').style.display = d ? 'flex' : 'none';                         // head to head: a verdict stamp and both scores as bars
+  if (d){ var mx = Math.max(sc, d.sc, 1); $('dVs').innerHTML = '<b class="stamp' + (G.won ? ' won' : '') + '">' + esc(G.won ? 'YOU WIN' : d.name.toUpperCase() + ' WINS') + '</b>' +
+    [['You', sc], [d.name, d.sc]].map(function(r){ return '<div class="bar"><span>' + esc(r[0]) + '</span><i><u style="width:' + Math.round(100*r[1]/mx) + '%"></u></i><b>' + fmt(r[1]) + '</b></div>' }).join(''); }
   $('dLines').innerHTML = lines.map(function(l){ return '<p>' + esc(l) + '</p>' }).join('');
-  var rows = [['Score', fmt(sc)], ['Perfect', c[0]], ['Great', c[1]], ['OK', c[2]], ['Missed', c[3]], ['Longest streak', G.best], ['Timing quality', perf + '%']];
+  var rows = [['Perfect', c[0]], ['Great', c[1]], ['OK', c[2]], ['Missed', c[3]], ['Best streak', G.best], ['Timing', perf + '%']];
   if (G.soloTot !== null) rows.push(['Solo', G.soloTot + '%']);
-  if (G.dare) rows.push([G.dare.name + "'s score", fmt(G.dare.sc)]);
-  $('dStats').innerHTML = rows.map(function(r){ return '<span>' + esc(r[0]) + '</span><b>' + r[1] + '</b>' }).join('');
+  $('dStats').innerHTML = '<span class="w">Score</span><b>' + fmt(sc) + '</b>' + rows.map(function(r){ return '<span>' + r[0] + '</span><b>' + r[1] + '</b>' }).join('');
+  $('bAgain').textContent = d && !G.won ? 'Rematch' : 'Play again';
+  $('bDare').textContent = G.won && S.all[d.from] ? 'Dare ' + d.name + ' back' : 'Dare the crew';
   $('bDare').style.display = (tut || failed) ? 'none' : ''; $('bDoneBoard').style.display = tut ? 'none' : '';
   show('done');
 }
+function starRow(n){ var h = ''; for (var i = 0; i < 5; i++) h += '<i class="star' + (i < n ? '' : ' off') + '"></i>'; return h; }
 function pause(){ if (G.playing && !G.paused){ G.paused = true; ctx.suspend(); show('paused'); } }
 
 /* ---------- drawing ---------- */
@@ -532,7 +553,8 @@ function quad(a, b, c, d){ g2.beginPath(); g2.moveTo(a.x,a.y); g2.lineTo(b.x,b.y
 function plate(x, y, w, h, r, fill){ g2.fillStyle = fill; g2.beginPath(); if (g2.roundRect) g2.roundRect(x, y, w, h, r); else g2.rect(x, y, w, h); g2.fill(); }
 function draw(T){
   var L = G.df.lanes, i, p, ph = 1 - (((T/G.beat) % 1) + 1) % 1;
-  if (window.R3){ g2.clearRect(0,0,W,H); R3.draw(T); } else world2d(T);     // 3D scene, or the flat fallback
+  if (window.R3){ g2.clearRect(0,0,W,H); try { R3.draw(T) } catch(e){ window.R3 = null; $('gl').style.display = 'none'; } }   // 3D scene; if it ever throws, drop to the flat one for good
+  else world2d(T);
   G.gr = G.gr.filter(function(f){ return T - f.t < 0.45 });            // timing grade above each lane
   g2.textAlign = 'center'; g2.font = '700 ' + Math.round(Math.min(17, W/L*0.22)) + 'px ' + FB;
   G.gr.forEach(function(f){ var q = (T - f.t)/0.45; p = pt(f.lane+0.5, 0); g2.globalAlpha = 1-q; g2.fillStyle = f.c; g2.fillText(f.txt, p.x, p.y - p.lw*0.3 - q*26); });
@@ -570,13 +592,16 @@ function world2d(T){
   var rc = st ? '#8ff' : RAIL[base()-1];                                // side rails show the multiplier
   [0, L].forEach(function(e){
     a = pt(e, A); b = pt(e, -0.12);
-    g2.strokeStyle = rc; g2.globalAlpha = 0.25 + 0.2*ph; g2.lineWidth = 12; g2.beginPath(); g2.moveTo(a.x,a.y); g2.lineTo(b.x,b.y); g2.stroke();
-    g2.globalAlpha = 1; g2.lineWidth = 3; g2.beginPath(); g2.moveTo(a.x,a.y); g2.lineTo(b.x,b.y); g2.stroke();
+    var o = e ? 1 : -1, w0 = 2.5*a.s + 1, w1 = 9*b.s;                   // fretboard binding: a dark edge with a metal inlay in the multiplier colour
+    g2.fillStyle = '#17100c'; g2.beginPath(); g2.moveTo(a.x - o, a.y); g2.lineTo(b.x - o, b.y); g2.lineTo(b.x + o*w1*1.7, b.y); g2.lineTo(a.x + o*w0*1.7, a.y); g2.fill();
+    g2.fillStyle = rc; g2.globalAlpha = st ? 0.75 + 0.25*ph : 1; g2.beginPath(); g2.moveTo(a.x + o*w0*0.4, a.y); g2.lineTo(b.x + o*w1*0.4, b.y); g2.lineTo(b.x + o*w1*1.2, b.y); g2.lineTo(a.x + o*w0*1.2, a.y); g2.fill(); g2.globalAlpha = 1;
   });
   for (i = 0; i < L; i++){                                             // targets on the strike line
     p = pt(i+0.5, 0); var on = T - G.flash[i] < 0.12 || down(i), bad = T - G.bad[i] < 0.18;
-    g2.lineWidth = 4; g2.strokeStyle = bad ? '#f33' : COLORS[i]; g2.fillStyle = G.hold[i] ? '#fff' : on ? COLORS[i] : '#120e0c';
+    g2.fillStyle = '#17100c'; ell(p.x, p.y + 3, p.lw*0.44, p.lw*0.23); g2.fill();                       // socket shadow, then the ring
+    g2.lineWidth = 5; g2.strokeStyle = bad ? '#f33' : COLORS[i]; g2.fillStyle = G.hold[i] ? '#fff' : on ? COLORS[i] : '#241812';
     ell(p.x, p.y, p.lw*0.40, p.lw*0.20); g2.fill(); g2.stroke();
+    g2.lineWidth = 1.5; g2.strokeStyle = '#ffffff66'; g2.beginPath(); g2.ellipse(p.x, p.y - 1, p.lw*0.40, p.lw*0.20, 0, Math.PI*1.1, Math.PI*1.9); g2.stroke();
   }
   for (i = G.notes.length-1; i >= G.ni; i--){                          // notes, far ones first
     n = G.notes[i]; var dt = n.t - T;
@@ -622,20 +647,22 @@ function hud(T){
   if (G.combo >= 5){ g2.font = '700 21px ' + FB; g2.fillStyle = '#ffe76b'; g2.fillText(G.combo + ' STREAK', W/2, 34); }
   /* crowd: an analog needle gauge */
   var gx = 8, gy = H*0.2, gw = 96, gh = 60, cx = gx + gw/2, cy = gy + gh - 8, a0 = Math.PI*1.2, a1 = Math.PI*1.8, a;
+  if (!G.song.tips){                                                   // (the lesson has no crowd; its caption sits here instead)
   plate(gx, gy, gw, gh, 8, '#1b1512'); plate(gx+3, gy+3, gw-6, gh-6, 6, '#efe4c8');
   g2.lineWidth = 5; g2.strokeStyle = '#c8363a'; g2.beginPath(); g2.arc(cx, cy, 38, a0, a0 + (a1-a0)*0.25); g2.stroke();
   g2.strokeStyle = '#1b1512'; g2.lineWidth = 1.5; g2.beginPath(); g2.arc(cx, cy, 38, a0 + (a1-a0)*0.25, a1); g2.stroke();
   for (i = 0; i <= 8; i++){ a = a0 + (a1-a0)*i/8; g2.beginPath(); g2.moveTo(cx + Math.cos(a)*34, cy + Math.sin(a)*34); g2.lineTo(cx + Math.cos(a)*40, cy + Math.sin(a)*40); g2.stroke(); }
   a = a0 + (a1-a0)*G.vu; g2.strokeStyle = '#a3262a'; g2.lineWidth = 2.5; g2.beginPath(); g2.moveTo(cx, cy); g2.lineTo(cx + Math.cos(a)*40, cy + Math.sin(a)*40); g2.stroke();
   g2.fillStyle = '#1b1512'; g2.beginPath(); g2.arc(cx, cy, 4, 0, 7); g2.fill();
-  g2.font = '700 11px ' + FB; g2.fillText(G.df.fail ? 'CROWD' : 'CROWD (NO FAIL)', cx, gy + gh - 14 + 26);
+  g2.fillStyle = '#cdbfa3'; g2.font = '700 11px ' + FB; g2.fillText(G.df.fail ? 'CROWD' : 'CROWD (NO FAIL)', cx, gy + gh + 14);
+  }
   /* storm: a glass tube that fills */
   var tx = W - 34, ty = H*0.2, tw = 24, th = H*0.2, ready = !st && G.en >= 0.5;
   plate(tx-3, ty-3, tw+6, th+6, 14, ready ? (ph > 0.5 ? '#8ff' : '#3cf') : '#cdbfa3'); plate(tx, ty, tw, th, 11, '#0c1418');
   if (G.en > 0){ var fh = (th-6)*G.en; plate(tx+3, ty + th - 3 - fh, tw-6, fh, 8, st ? '#fff' : '#3cf'); }
   g2.fillStyle = '#fff'; g2.fillRect(tx-5, ty + th/2, tw+10, 2);
   g2.fillStyle = '#cdbfa3'; g2.font = '700 11px ' + FB; g2.fillText('STORM', tx + tw/2, ty + th + 16);
-  if (G.opt.mod && G.opt.mod != 'Straight'){ plate(gx, gy + gh + 22, gw, 20, 3, '#e9b82a'); g2.fillStyle = '#1b1512'; g2.font = '700 14px ' + FB; g2.fillText(G.opt.mod.toUpperCase(), cx, gy + gh + 37); }
+  if (G.opt.mod && G.opt.mod != 'Straight'){ plate(gx, gy + gh + 24, gw, 20, 3, '#e9b82a'); g2.fillStyle = '#1b1512'; g2.font = '700 14px ' + FB; g2.fillText(G.opt.mod.toUpperCase(), cx, gy + gh + 39); }
   if (G.dare){                                                         // ahead or behind the dare-setter, live
     var dlt = sc - ghost(T), txt = 'vs ' + G.dare.name.toUpperCase() + '  ' + (dlt >= 0 ? '+' : '-') + fmt(Math.abs(dlt));
     g2.font = '700 19px ' + FB; var w = g2.measureText(txt).width + 24;
@@ -649,7 +676,8 @@ function hud(T){
     g2.fillStyle = '#1b1512'; wrap(tip, W/2, 136, mw, 24);
   }
   g2.fillStyle = '#d9a441'; g2.fillRect(0, 0, W*Math.max(0, Math.min(1, T/G.end)), 4);
-  if (T < 0){ g2.fillStyle = '#f6efdc'; g2.font = '64px ' + FD; var cd = Math.ceil(-T/G.beat); g2.fillText(cd > 4 ? 'READY' : cd, W/2, H*0.5); }
+  if (T < 0){ g2.fillStyle = '#f6efdc'; g2.font = '64px ' + FD; var cd = Math.ceil(-T/G.beat); g2.fillText(cd > 4 ? 'READY' : cd, W/2, H*0.5);
+    if (!G.song.tips && !LS('tut') && !Object.keys(S.me.b).length){ g2.font = '700 21px ' + FB; wrap('Tap a lane as its note reaches the ring.', W/2, H*0.5 + 40, Math.min(W - 60, 340), 24); } }   // first ever song, lesson skipped
 }
 
 /* ---------- guitar / gamepad ---------- */
@@ -733,8 +761,12 @@ function menu(){
   var me = S.me, g = gig(), wk = myRank('week'), n = inbox().length;
   $('pass').innerHTML = chip(me) + '<div><b>' + esc(me.n || 'You') + '</b><small>' + title(me) + ' | crew ' + esc(S.crew.toUpperCase()) + '</small></div>' +
     '<div class="rk">this week<br><b>' + (wk.pts ? '#' + wk.pos + ' of ' + wk.of : 'no score') + '</b></div>';
-  $('tutNote').style.display = LS('tut') ? 'none' : '';
-  $('gigB').innerHTML = '<span><b>TONIGHT\'S GIG</b>' + esc(g.song.name) + ' | ' + DIFFS[g.diff].n + ' | ' + g.mod[0] + '<small>' + g.mod[1] + (me.d[1] ? ' Your best tonight: ' + fmt(me.d[1]) : ' Same song for everyone, new every day.') + '</small></span><em>PLAY</em>';
+  var fresh = !LS('tut') && !Object.keys(me.b).length, nx = fresh ? null : nextUp();      // one card: the lesson for a newcomer, otherwise the next rival move
+  $('tutNote').style.display = fresh ? '' : 'none'; $('next').style.display = nx ? '' : 'none';
+  if (nx){ $('nextB').innerHTML = '<span><b>' + esc(nx.h.toUpperCase()) + '</b>' + esc(nx.t) + '</span><em>' + nx.b.toUpperCase() + '</em>'; $('nextB').onclick = nx.go; }
+  $('gigRow').innerHTML = '<button class="song tonight"><span>Tonight\'s Gig<small>' + g.song.name + ' | ' + g.mod[0] + ': ' + g.mod[1] + '</small></span><span class="st' + (me.d[1] ? '">' + fmt(me.d[1]) : ' go">PLAY') + '</span></button>';
+  $('gigRow').firstChild.onclick = function(){ start(g.song, {diff:g.diff, daily:true, mod:g.mod[0]}) };
+  n += news().length;
   $('dBadge').style.display = n ? 'block' : 'none'; $('dBadge').textContent = n;
   $('diff').innerHTML = ''; $('songs').innerHTML = '';
   DIFFS.forEach(function(d, i){
@@ -743,7 +775,7 @@ function menu(){
   });
   SONGS.forEach(function(s){
     var b = document.createElement('button'), r = me.b[s.id + diff]; b.className = 'song';
-    b.innerHTML = '<span>' + s.name + '<small>' + s.bpm + ' bpm</small></span>' + (r ? '<span class="st">' + '*****'.slice(0, r[1]) + (r[2] ? ' FC' : '') + '<br>' + fmt(r[0]) + '</span>' : '<span class="st go">PLAY</span>');
+    b.innerHTML = '<span>' + s.name + '<small>' + s.bpm + ' bpm</small></span>' + (r ? '<span class="st">' + starRow(r[1]) + (r[2] ? ' FC' : '') + '<br>' + fmt(r[0]) + '</span>' : '<span class="st go">PLAY</span>');
     b.onclick = function(){ start(s) }; $('songs').appendChild(b);
   });
   padLine();
@@ -773,12 +805,11 @@ $('bRestart').onclick = function(){ quit(); start(G.song, G.opt); };
 $('bQuit').onclick = function(){ quit(); show('menu'); };
 $('bAgain').onclick = function(){ start(G.song, G.opt) };
 $('bMenu').onclick = function(){ show('menu') };
-$('bDare').onclick = function(){ sendDare('*', G.song.id + G.di) };
+$('bDare').onclick = function(){ sendDare(G.won && S.all[G.dare.from] ? G.dare.from : '*', G.song.id + G.di); this.style.display = 'none'; };
 $('bDoneBoard').onclick = function(){ openBoard(G.opt.daily ? 'day' : 'week') };
 $('bHow').onclick = function(){ show('how') };
 $('bHowOk').onclick = function(){ show('menu') };
 $('bTut').onclick = $('tutNote').onclick = function(){ start(TUT) };
-$('gigB').onclick = function(){ var g = gig(); start(g.song, {diff:g.diff, daily:true, mod:g.mod[0]}) };
 $('pass').onclick = function(){ openWho(S.me.id) };
 $('bBoard').onclick = function(){ openBoard() };
 $('bBoardX').onclick = $('bWhoX').onclick = $('bDaresX').onclick = function(){ show('menu') };
