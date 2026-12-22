@@ -37,11 +37,10 @@ function settle(parts, flip) {
   return { parts: q, w: b[3] - b[0], h: b[4] - b[1], t: b[5] - b[2] };
 }
 
-export function bedArea(printer) {
-  const [w, d] = printer.bed, m = 8;
-  // Two-nozzle printers: keep clear of the strips only one nozzle can reach.
-  const side = printer.dual ? 30 : m;
-  return { x0: side, x1: w - side, y0: printer.exclude?.length ? 30 : m, y1: d - m };
+// The part of the bed that every nozzle in use can reach, less a margin.
+function bedArea(printer, nozzles) {
+  const [w, d] = printer.bed, m = 8, r = nozzles.map(n => printer.reach?.[n - 1] || [0, w]);
+  return { x0: Math.max(...r.map(q => q[0])) + m, x1: Math.min(...r.map(q => q[1])) - m, y0: printer.exclude?.length ? 30 : m, y1: d - 12 };
 }
 
 // tags: [{ design, built }]
@@ -56,32 +55,32 @@ export function makePlan(tags, printer, { ams = true, spool = '' } = {}) {
     const toObj = (parts, name, flip) => { const s = settle(parts, flip); return { name, w: s.w, h: s.h, t: s.t, parts: s.parts.map(p => ({ name: p.id, pos: p.pos, tri: p.tri, vol: p.vol, slot: slot(color(d, p.color)) })) }; };
     if (by('base').length) frames.push(toObj(by('base'), label(t, 'frame')));
     if (by('backer').length) frames.push(toObj(by('backer'), label(t, 'backer')));
-    if (by('face').length) names.push({ ...toObj(by('face'), label(t, 'face'), d.finish === 'flush'), flush: d.finish === 'flush', change: d.finish === 'flush' ? null : MECH.plate });
+    if (by('face').length) names.push({ ...toObj(by('face'), label(t, 'face'), d.finish === 'flush'), flush: d.finish === 'flush' });
     if (by('tag').length) whole.push({ ...toObj(by('tag'), label(t, 'tag')), pause: t.built.pauseAt, tiers: [t.built.z.floor, t.built.z.plateTop] });
   }
-  const area = bedArea(printer), plates = [];
+  const plates = [], dual = !!printer.dual && ams, map = nozzleMap([...names, ...whole], slots, dual, spool);
   const byColor = (list, key) => { const m = new Map(); for (const o of list) { const k = key(o); if (!m.has(k)) m.set(k, []); m.get(k).push(o); } return [...m.values()]; };
-  const push = (list, name, kind) => pack(list, area).forEach((items, i, all) => plates.push({ name: all.length > 1 ? `${name} ${i + 1}` : name, kind, items }));
+  const reach = list => bedArea(printer, [...new Set(list.flatMap(o => o.parts.map(p => map[p.slot - 1])))]);
+  const push = (list, name, kind) => pack(list, reach(list)).forEach((items, i, all) => plates.push({ name: all.length > 1 ? `${name} ${i + 1}` : name, kind, items }));
   const lab = o => slots[o.parts[0].slot - 1].label;
   for (const g of byColor(frames, o => o.parts[0].slot)) push(g, `Frames ${lab(g[0])}`, 'frames');
   // Faces share a plate only when they use the same colors in the same order.
   for (const g of byColor(names, o => o.parts.map(p => p.slot).join() + (o.flush ? 'f' : ''))) push(g, `Names ${lab(g[0])}`, 'names');
   for (const g of byColor(whole, o => o.parts.map(p => p.slot).join() + '|' + o.pause + '|' + o.tiers)) push(g, 'Tags', 'tags');
 
-  const plan = { plates, slots, printer, ams, dual: !!printer.dual && ams };
-  plan.map = nozzleMap(plan, spool);
+  const plan = { plates, slots, printer, ams, dual, map };
   for (const p of plates) Object.assign(p, colorWork(p, plan));
   return plan;
 }
 
 // Two-nozzle printers: one color lives on the right-hand nozzle (the external spool on an X2D) and the
 // rest on the left (AMS), so changing between them pushes nothing out. The largest face color goes right.
-function nozzleMap({ plates, slots, dual }, spool) {
+function nozzleMap(objs, slots, dual, spool) {
   if (!dual) return slots.map(() => 1);
   let right = slots.findIndex(s => s.id === spool) + 1;
   if (!right) {
     const vol = new Map();
-    for (const p of plates) for (const o of p.items) if (new Set(o.parts.map(q => q.slot)).size > 1) { const b = o.parts.reduce((x, y) => (y.vol > x.vol ? y : x)); vol.set(b.slot, (vol.get(b.slot) || 0) + b.vol); }
+    for (const o of objs) if (new Set(o.parts.map(q => q.slot)).size > 1) { const b = o.parts.reduce((x, y) => (y.vol > x.vol ? y : x)); vol.set(b.slot, (vol.get(b.slot) || 0) + b.vol); }
     right = [...vol].sort((x, y) => y[1] - x[1])[0]?.[0] || 0;
   }
   return slots.map((_, i) => (i + 1 === right ? 2 : 1));
