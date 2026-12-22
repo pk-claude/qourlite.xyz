@@ -36,6 +36,7 @@ function projectSettings(tpl, printer, plan) {
   s.different_settings_to_system = [Object.keys(t).filter(k => tpl[k] !== t[k]).sort().join(';'), ...plan.slots.map(() => ''), ''];
   s.inherits_group = ['', ...plan.slots.map(() => ''), ''];
   s.curr_bed_type = 'Textured PEI Plate'; s.wipe_tower_x = plan.plates.map(() => String(Math.round(printer.bed[0] * 0.64))); s.wipe_tower_y = plan.plates.map(() => String(Math.round(printer.bed[1] * 0.68)));
+  if (printer.dual) s.extruder_nozzle_stats = ['Standard#1', 'Standard#1']; // left empty, Bambu Studio refuses to slice
   s.filament_mixed_components = plan.slots.map(() => '');
   return s;
 }

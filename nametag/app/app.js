@@ -175,7 +175,7 @@ function planBlock(P) {
   ${hand ? '<p class="care" style="margin:0 0 14px"><strong>This design needs an AMS.</strong> To change colors by hand, choose raised letters and keep the picture the same color as the letters.</p>' : ''}
   <h3>${plan.plates.length === 1 ? 'One plate' : plan.plates.length + ' plates'}</h3><div class="plates">${plan.plates.map((p, i) => `<div class="plate">${plateSvg(p, plan.slots, P.bed)}<div><h4>${i + 1}. ${esc(p.name)}</h4><p><span class="dots">${p.slots.map(s => dot(plan.slots[s - 1])).join('')}</span>${list(p.slots.map(s => esc(plan.slots[s - 1].label) + where(s)))}</p><p>About ${mins(p.minutes)} and ${Math.max(1, Math.round(p.grams))} g. ${p.pauses.length ? 'Pauses for you ' + (p.pauses.length > 1 ? p.pauses.length + ' times' : 'once') + '.' : p.changes ? (p.changes === 1 ? 'One color change.' : p.changes + ' color changes.') : 'No color changes.'}</p></div></div>`).join('')}</div>
   <div class="totals"><div><b>${Math.round(g)} g</b><span>plastic, about $${(g * 0.02).toFixed(2)}</span></div><div><b>${mins(t)}</b><span>printing time</span></div><div><b>${w < 0.05 ? 'None' : w.toFixed(1) + ' g'}</b><span>purged color</span></div></div>
-  <p class="hint" style="margin-top:9px">Estimates at $20 a kilo, before the printer's own warm-up. Bambu Studio shows exact numbers after slicing.</p>`;
+  <p class="hint" style="margin-top:9px">Estimates at $20 a kilo, warm-up included. Bambu Studio shows exact numbers after slicing.</p>`;
 }
 function howTo(d, P) {
   const bambu = P !== STL, clip = d.build === 'clip', mag = d.mount === 'magnets', show = (v, t) => `<button type="button" class="link" data-act="pose" data-v="${v}">${t}</button>`;
