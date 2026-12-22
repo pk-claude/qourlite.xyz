@@ -1,6 +1,7 @@
 // Writes a Bambu Studio project: plates laid out, colors assigned, settings filled in. Also plain STL.
 import { zip } from './zip.js';
 import { purge } from './catalog.js';
+import { TOWER } from './plan.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
 const APP = 'BambuStudio-02.09.02.60';
@@ -16,8 +17,7 @@ function meshXml(id, p, u) {
 
 // Settings we change on top of Bambu's own "0.20mm Standard".
 function tune(plan) {
-  const busy = plan.plates.some(p => p.purges > 1); // one change per plate does not need a prime tower
-  return { wall_generator: 'arachne', brim_type: 'no_brim', enable_prime_tower: busy ? '1' : '0' };
+  return { wall_generator: 'arachne', brim_type: 'no_brim', enable_prime_tower: plan.tower ? '1' : '0' };
 }
 
 function projectSettings(tpl, printer, plan) {
@@ -35,7 +35,7 @@ function projectSettings(tpl, printer, plan) {
   const t = tune(plan); Object.assign(s, t);
   s.different_settings_to_system = [Object.keys(t).filter(k => tpl[k] !== t[k]).sort().join(';'), ...plan.slots.map(() => ''), ''];
   s.inherits_group = ['', ...plan.slots.map(() => ''), ''];
-  s.curr_bed_type = 'Textured PEI Plate'; s.wipe_tower_x = plan.plates.map(() => String(Math.round(printer.bed[0] * 0.64))); s.wipe_tower_y = plan.plates.map(() => String(Math.round(printer.bed[1] * 0.68)));
+  s.curr_bed_type = 'Textured PEI Plate'; s.wipe_tower_x = plan.plates.map(() => String(printer.bed[0] / 2 - 18)); s.wipe_tower_y = plan.plates.map(() => String(printer.bed[1] - 6 - TOWER));
   if (printer.dual) s.extruder_nozzle_stats = ['Standard#1', 'Standard#1']; // left empty, Bambu Studio refuses to slice
   s.filament_mixed_components = plan.slots.map(() => '');
   return s;
