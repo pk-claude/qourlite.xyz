@@ -49,7 +49,15 @@ export function createStage(canvas) {
   const table = turntable(); scene.add(table.g);
   const scan = new T.Mesh(new T.PlaneGeometry(9, 1), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending, map: paint(128, 64, (x, w, h) => { const f = x.createLinearGradient(0, 0, w, 0); for (const [p, c] of [[0, '255,106,19,0'], [0.36, '255,106,19,.22'], [0.485, '255,150,70,.7'], [0.5, '255,240,225,1'], [0.515, '255,150,70,.7'], [0.64, '255,106,19,.22'], [1, '255,106,19,0']]) f.addColorStop(p, `rgba(${c})`); x.fillStyle = f; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'destination-in'; const v = x.createLinearGradient(0, 0, 0, h); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(0.2, '#000'); v.addColorStop(0.8, '#000'); v.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = v; x.fillRect(0, 0, w, h); }) }));
   scan.visible = false; scan.renderOrder = 9; tag.add(scan);
-  const cloth = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshStandardMaterial({ color: 0x7d8890, roughness: 1, transparent: true, side: T.DoubleSide, opacity: 0, depthWrite: false })); tag.add(cloth);
+  // The shirt between tag and backer: a twill weave that fades out toward its edge.
+  const twill = paint(768, 512, (x, w, h) => {
+    x.fillStyle = '#55636f'; x.fillRect(0, 0, w, h);
+    for (let i = -h; i < w; i += 8) { x.strokeStyle = '#7f8f9b'; x.lineWidth = 3.4; x.beginPath(); x.moveTo(i, h); x.lineTo(i + h * 0.6, 0); x.stroke(); }
+    x.fillStyle = 'rgba(38,46,53,.5)'; for (let y = 0; y < h; y += 6) x.fillRect(0, y, w, 1.6);
+    x.globalCompositeOperation = 'destination-out'; x.fillStyle = 'rgba(0,0,0,.17)'; for (let i = 0; i < 22; i++) { const e = i * 5; x.beginPath(); x.rect(0, 0, w, h); x.roundRect(e, e, w - 2 * e, h - 2 * e, 100); x.fill('evenodd'); }
+  });
+  const cloth = new T.Mesh(new T.PlaneGeometry(1, 1, 24, 16), new T.MeshStandardMaterial({ map: twill, roughness: 1, transparent: true, side: T.DoubleSide, opacity: 0, depthWrite: false })); tag.add(cloth);
+  { const v = cloth.geometry.attributes.position; for (let i = 0; i < v.count; i++) v.setZ(i, 1.5 * Math.sin(v.getX(i) * 7 + v.getY(i) * 3) * Math.hypot(v.getX(i), v.getY(i)) * 2); cloth.geometry.computeVertexNormals(); }
   const metal = steel();
 
   let rig = null, ghost = null, pose = 'front', now = P(), drag = [0, 0], easing = false, lean = [0, 0], leanTo = [0, 0], calm = 0, act = null, extra = { spin: 0, lift: 0, mag: 0 }, pulse = 0, floorY = -26, pad = [0, 0, 0], padTo = [0, 0, 0];
@@ -101,7 +109,7 @@ export function createStage(canvas) {
 
   function show(b, d, how = 'wipe') {
     settle(); const first = !rig; ghost = rig; rig = makeRig(b, d);
-    cloth.scale.set(b.size.w * 1.32, b.size.h * 1.7, 1);
+    cloth.scale.set(b.size.w * 1.62, b.size.h * 2.3, 1);
     if (first || still || document.hidden) { drop(ghost); ghost = null; } else HOW[how]();
     stir();
   }
@@ -113,7 +121,7 @@ export function createStage(canvas) {
       const w = g.b.size.w / 2; g.face.rotation.y = -t; g.face.position.set(-w + w * c, 0, now.face + extra.lift + w * s); // hinge at the left lip
       g.mags.position.z = now.mag + extra.mag; g.backer.position.z = now.backer - extra.mag; g.backer.visible = !goal().bare && now.backer < -0.5; g.root.position.z = -g.b.size.t / 2 * (1 - now.lay);
     }
-    cloth.position.z = now.backer * 0.45; cloth.material.opacity = now.cloth * 0.5; cloth.visible = now.cloth > 0.02;
+    cloth.position.z = now.backer * 0.45; cloth.material.opacity = now.cloth ** 4 * 0.9; cloth.visible = now.cloth > 0.3;
     tag.rotation.set(now.tilt + drag[0] + lean[1] * 0.12, now.spin + extra.spin + sway + lean[0] * 0.16 + drag[1] * (1 - now.lay), now.roll + drag[1] * now.lay);
     floorY += (-(high / 2 + 4) - floorY) * (dt ? 1 - Math.exp(-dt * 9) : 1);
     const W = canvas.clientWidth || 1, H = canvas.clientHeight || 1, room = Math.max(80, H - pad[0] - pad[1]), f = Math.tan(cam.fov * Math.PI / 360), a = Math.max(80, W - pad[2]) / H;
