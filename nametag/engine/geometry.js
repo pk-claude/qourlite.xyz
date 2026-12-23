@@ -1,6 +1,6 @@
 // Turns a design (see DEFAULT in catalog.js) into printable solids.
 // Coordinates are the finished tag lying on its back: x across, y up the tag, z out of the front.
-import { SIZES, MECH as M, FONTS, SMALL_FONT, NUMBER_FONT, fontById, frameById, trimById } from './catalog.js';
+import { MECH as M, mech, zoom, FONTS, SMALL_FONT, NUMBER_FONT, fontById, frameById, trimById } from './catalog.js';
 
 const SEG = 64; // facets on a full circle
 const up = v => Math.round(v / M.layer - 1e-6 + 0.4999) * M.layer; // next whole layer
@@ -123,17 +123,16 @@ export async function createEngine({ Module, wasmUrl, parseFont, loadFont, icons
 
   // Face patterns: drawn once in data/surfaces.json, then cut to the opening of every tag.
   const surfaceMap = new Map();
-  function surfaceShape(id) {
+  function surfaceShape(id, open) { // drawn 100 x 50 mm, enlarged when the opening is longer than that
     if (!surfaces?.[id]) return null;
     if (!surfaceMap.has(id)) { const keep = arena; arena = null; surfaceMap.set(id, CS.evenOdd(surfaces[id].p).scale([0.05, 0.05])); arena = keep; }
-    return surfaceMap.get(id);
+    const c = surfaceMap.get(id), s = open ? size2(open) : { w: 0 }; return s.w <= 98 ? c : c.scale([s.w / 98, s.w / 98]);
   }
 
   // Leaves, stars and dots are left out whole when they would touch the artwork. Only the frame may crop them.
-  const SCATTER = new Set(['leaf', 'stars', 'confetti', 'halftone', 'tread']), pieces = new Map();
-  function scatter(id, inner, clear) {
-    if (!pieces.has(id)) { const keep = arena; arena = null; pieces.set(id, surfaceShape(id).decompose().map(c => ({ c, a: c.area() }))); arena = keep; }
-    return CS.union([empty(), ...pieces.get(id).filter(p => p.c.intersect(clear).isEmpty()).map(p => [p.c.intersect(inner), p.a]).filter(([c, a]) => c.area() > a * 0.45).map(q => q[0])]);
+  const SCATTER = new Set(['leaf', 'stars', 'confetti', 'halftone', 'tread']);
+  function scatter(id, drawing, inner, clear) {
+    return CS.union([empty(), ...drawing.decompose().filter(c => c.intersect(clear).isEmpty()).map(c => [c.intersect(inner), c.area()]).filter(([c, a]) => c.area() > a * 0.45).map(q => q[0])]);
   }
 
   // ---------- outlines ----------
@@ -206,13 +205,13 @@ export async function createEngine({ Module, wasmUrl, parseFont, loadFont, icons
     if (never.length) notes.push({ level: hasName ? 'warn' : 'stop', code: 'script', text: `Most fonts here have no "${never.join(' ')}". Latin letters always print.` });
     else if (nameT.missing.length) notes.push({ level: 'warn', code: 'glyph', text: `This font has no "${[...new Set(nameT.missing)].join(' ')}". Pick another font to print it.` });
     const icon = d.iconPos === 'none' || !d.icon ? null : iconShape(d.icon, d.num);
-    const contour = d.shape === 'contour', S = SIZES[d.size] || SIZES.m;
+    const contour = d.shape === 'contour', k0 = zoom(d.w, d.h), S = { w: d.w / k0, h: d.h / k0 }; // everything below is drawn small and enlarged k0 times at the end
     const banner = d.layout === 'banner' && hasTeam && !contour, panel = d.layout === 'panel' && icon && !contour;
     const two = d.letters === 'outline' || d.letters === 'block'; // letters in two colors
     const grow = d.letters === 'outline' ? 0.75 : d.letters === 'block' ? 1.1 : 0; // room the second color takes around the letters
 
     let outer = null, open = null;
-    const rim = frameById(contour ? 'slim' : d.frame).rim;
+    const own = frameById(contour ? 'slim' : d.frame).rim; let m = mech(d.w), rim = (own + m.rim) / k0;
     if (!contour) { const q = outline(d.shape, S.w, S.h); outer = q.outer.simplify(0.012); open = off(q.body, -rim).simplify(0.012); }
     const o = open ? size2(open) : { w: S.w, h: S.h, x0: -S.w / 2, x1: S.w / 2, y0: -S.h / 2, y1: S.h / 2 };
     const trimId = contour ? 'none' : d.trim, trim = trimId === 'none' ? null : trimShape(trimId, open, S.h);
@@ -233,8 +232,8 @@ export async function createEngine({ Module, wasmUrl, parseFont, loadFont, icons
     const ib = icon ? size2(icon) : null;
     const twoLine = hasTeam && !banner;
     const both = icon && d.iconPos === 'both';
-    const maxW = contour ? { s: 66, m: 76, l: 92 }[d.size] || 76 : room.w;
-    const maxH = contour ? { s: 17, m: 22, l: 29 }[d.size] || 22 : room.h;
+    const maxW = contour ? S.w - 2 : room.w;
+    const maxH = contour ? S.h * 0.7 : room.h;
 
     const arrange = (k, nameCs, share) => {
       const nb = hasName ? size2(nameCs) : { w: 1, h: 1, x0: 0, y0: 0 };
@@ -323,7 +322,7 @@ export async function createEngine({ Module, wasmUrl, parseFont, loadFont, icons
       g = g.add(off(rect(-Math.min(s.w / 2 - 6, 26), -3.4, Math.min(s.w / 2 - 6, 26), 3.4), 2.5)); // room for magnets
       const keep = off(art, 1.6);
       open = off(off(off(smooth(g, 2.4).add(keep), 3), -3), grow).simplify(0.01);
-      outer = off(open, rim);
+      m = mech(size2(open).w * k0 + 4); rim = (own + m.rim) / k0; outer = off(open, rim);
     }
 
     const accent = d.accent && d.accent !== d.text && !a.icons.isEmpty();
@@ -335,16 +334,17 @@ export async function createEngine({ Module, wasmUrl, parseFont, loadFont, icons
     if (trim) { if (two) edge = edge.add(trim); else extra = extra.add(trim); }
     ink = ink.add(extra);
     // The pattern stops short of the artwork, which keeps the name easy to read. A pattern in the letters' own color stays further away.
-    const art = edge.add(ink).add(a.icons), S1 = d.surface !== 'none' && surfaceShape(d.surface); let mold = null, print = null;
+    const art = edge.add(ink).add(a.icons), S1 = d.surface !== 'none' && surfaceShape(d.surface, open); let mold = null, print = null;
     if (S1) {
       const loose = SCATTER.has(d.surface), [far, back] = d.surface === 'drips' && !two ? [0.4, 0] : loose ? [1.7, 0] : d.ink && !two && d.edge === d.text ? [4.6, -3.2] : [2.4, -1.5], clear = off(off(art, far), back), inner = off(open, -0.7), clean = c => off(off(c, -0.22), 0.22);
-      const field = inner.subtract(clear), drawn = loose ? scatter(d.surface, inner, clear) : field.intersect(S1);
+      const field = inner.subtract(clear), drawn = loose ? scatter(d.surface, S1, inner, clear) : field.intersect(S1);
       if (d.ink) print = clean(drawn); else mold = clean(surfaces[d.surface].raise ? field.subtract(drawn) : drawn);
     }
     if (print) edge = edge.add(print);
     if (!edge.isEmpty()) edge = edge.add(ink).add(a.icons); // letters always have something to stand on
     if (!accent) ink = ink.add(a.icons);
-    return { outer, open, rim, contour, frame: contour ? 'slim' : d.frame, ink, edge: edge.isEmpty() ? null : edge.simplify(0.006), mold: mold && !mold.isEmpty() ? mold : null, accent: accent ? a.icons : null, nameCap: a.nameCap, teamCap: hasTeam ? a.teamCap : null, iconH: icon ? a.iconH : null, digits: d.num && icon && /^apron/.test(d.icon) ? a.iconH * 0.235 : null, hasName, notes, name: cased(d.name) };
+    const full1 = c => (k0 === 1 ? c : c.scale([k0, k0]));
+    return { outer: full1(outer), open: full1(open), m, k: k0, contour, frame: contour ? 'slim' : d.frame, ink: full1(ink), edge: edge.isEmpty() ? null : full1(edge.simplify(0.006)), mold: mold && !mold.isEmpty() ? full1(mold) : null, accent: accent ? full1(a.icons) : null, nameCap: a.nameCap * k0, teamCap: hasTeam ? a.teamCap * k0 : null, digits: d.num && icon && /^apron/.test(d.icon) ? a.iconH * 0.235 * k0 : null, hasName, notes, name: cased(d.name) };
   }
   const letterBlocks = a => a.nLetters;
   const area = p => { let s = 0; for (let i = 0, n = p.length; i < n; i++) { const [x, y] = p[i], [u, v] = p[(i + 1) % n]; s += x * v - u * y; } return s / 2; };
@@ -393,7 +393,7 @@ export async function createEngine({ Module, wasmUrl, parseFont, loadFont, icons
   function magnetSpots(d, L) {
     const s = size2(L.open);
     const n = d.count === 3 ? 3 : 2;
-    let sp = M.spacing;
+    let sp = L.m.spacing;
     if (s.w < sp + d.md + 6) sp = M.spacingSmall;
     const xs = n === 3 ? [-sp / 2, 0, sp / 2] : [-sp / 2, sp / 2];
     return { xs, sp, y: 0 };
@@ -408,11 +408,11 @@ export async function createEngine({ Module, wasmUrl, parseFont, loadFont, icons
     return ext(c, z0, z1);
   }
 
-  function heights(d) {
+  function heights(d, m) {
     const mag = d.mount === 'magnets';
     const recess = mag ? up(d.mt + M.magnetDepth) : 0;
     const floor = mag ? +(M.skin + recess).toFixed(3) : M.flatFloor;
-    const plateTop = +(floor + M.plate).toFixed(3);
+    const plateTop = +(floor + m.plate).toFixed(3);
     return { floor, recess, plateTop, rimTop: +(plateTop + M.rimAbove).toFixed(3) };
   }
   // Raised layers on a face whose top is at z: outline layer first, then letters. Returns [id, color, solid] and the highest point.
@@ -437,11 +437,11 @@ export async function createEngine({ Module, wasmUrl, parseFont, loadFont, icons
   }
 
   function makeBase(d, L, z) {
-    const { open } = L, f = z.floor;
+    const { open, m } = L, f = z.floor;
     let body = frameBody(L, z);
     const cut = [];
-    cut.push(ext(widen(open, M.lipOver), f, f + M.lipStart + 0.001));
-    cut.push(slope(open, f + M.lipStart, M.lipOver));
+    cut.push(ext(widen(open, m.lipOver), f, f + M.lipStart + 0.001));
+    cut.push(slope(open, f + M.lipStart, m.lipOver));
     cut.push(ext(open, f + M.lipStart, z.rimTop + 0.1));
     cut.push(stack(open, [[z.rimTop - 0.25, 0], [z.rimTop + 0.05, -0.3]]));
     if (d.mount === 'magnets') {
@@ -476,12 +476,12 @@ export async function createEngine({ Module, wasmUrl, parseFont, loadFont, icons
   // The clip-in face. shell = full outline of the part before letters are taken out.
   function makePlate(d, L, z) {
     const gap = M.side[d.fit], oc = off(L.open, -gap).simplify(0.012), f = z.floor;
-    const reach = gap + (size2(L.open).w < 52 ? M.tabShort : M.tab); // short faces bend less, so they reach less
+    const reach = gap + (size2(L.open).w < 52 ? M.tabShort : L.m.tab), band = Math.min(M.band, +(L.m.plate - reach).toFixed(3)); // short faces bend less, so they reach less
     // The reach stops short of the corners, so the face only has to bend lengthwise to clip in.
-    const h = size2(L.open).h / 2 - 2.6, full = oc.add(widen(oc, reach).intersect(rect(-200, -h, 200, h)));
-    const bevel = slope(oc, f + M.band, reach).subtract(ext(rect(-200, h, 200, 200).add(rect(-200, -200, 200, -h)).subtract(oc), f, f + 5));
-    const parts = [ext(off(full, -0.2), f, f + 0.2), ext(full, f + 0.2, f + M.band), bevel];
-    const rest = f + M.band + reach; if (z.plateTop - rest > 1e-6) parts.push(ext(oc, rest, z.plateTop));
+    const h = size2(L.open).h / 2 - 2.6 * (L.k || 1), full = oc.add(widen(oc, reach).intersect(rect(-200, -h, 200, h)));
+    const bevel = slope(oc, f + band, reach).subtract(ext(rect(-200, h, 200, 200).add(rect(-200, -200, 200, -h)).subtract(oc), f, f + 5));
+    const parts = [ext(off(full, -0.2), f, f + 0.2), ...(band > 0.2 ? [ext(full, f + 0.2, f + band)] : []), bevel];
+    const rest = f + band + reach; if (z.plateTop - rest > 1e-6) parts.push(ext(oc, rest, z.plateTop));
     const p = MF.union(parts); if (!L.mold || d.letters === 'inlay') return p;
     return p.subtract(ext(off(oc, -0.5), f - 0.1, z.plateTop + 0.1)).add(sunk(off(oc, -0.3), L.mold, f, z.plateTop - M.mold, z.plateTop));
   }
@@ -514,13 +514,13 @@ export async function createEngine({ Module, wasmUrl, parseFont, loadFont, icons
       const kept = off(off(ink, -0.2), 0.2).intersect(ink).area(), lost = 1 - kept / ink.area();
       if (lost > 0.05) out.push({ level: 'warn', code: 'thin', text: 'Some strokes are too thin to print cleanly. Try a bolder font, a shorter line or a bigger tag.' });
     }
-    if (L.hasName && L.nameCap < 4.2) out.push({ level: 'warn', code: 'small', text: 'The name is getting small. Remove the icon, or try the Condensed font or a Large tag.' });
-    if (L.digits && L.digits < 2.7) out.push({ level: 'warn', code: 'digits', text: 'The number on the apron is very small. Use a Large tag or fewer digits.' });
+    if (L.hasName && L.nameCap < 4.2) out.push({ level: 'warn', code: 'small', text: 'The name is getting small. Remove the icon, or try the Condensed font or a larger tag.' });
+    if (L.digits && L.digits < 2.7) out.push({ level: 'warn', code: 'digits', text: 'The number on the apron is very small. Use a larger tag or fewer digits.' });
     if (L.teamCap && L.teamCap < 2.6) out.push({ level: 'warn', code: 'team', text: 'The second line is very small. Shorten it so it prints cleanly.' });
     if (d.mount === 'magnets') {
       const sp = magnetSpots(d, L), safe = off(L.outer, -1.2);
-      if (!sp.xs.every(x => inside(circle(d.md / 2 + M.magnetGap / 2, x, 0), safe))) out.push({ level: 'stop', code: 'magnet', text: 'This magnet is too big for the tag. Pick a smaller magnet or a larger size.' });
-      const hy = d.md / 2 + 1 + M.hole; if (d.count === 3 && hy > size2(L.open).h / 2 - 0.5) out.push({ level: 'stop', code: 'three', text: 'Three magnets need a taller tag. Use two magnets or a Standard tag.' });
+      if (!sp.xs.every(x => inside(circle(d.md / 2 + M.magnetGap / 2, x, 0), safe))) out.push({ level: 'stop', code: 'magnet', text: 'This magnet is too big for the tag. Pick a smaller magnet or a larger tag.' });
+      const hy = d.md / 2 + 1 + M.hole; if (d.count === 3 && hy > size2(L.open).h / 2 - 0.5) out.push({ level: 'stop', code: 'three', text: 'Three magnets need a taller tag. Use two magnets, or raise the height.' });
     } else if (size2(L.outer).w < 48) out.push({ level: 'warn', code: 'bar', text: 'The tag is shorter than a 45 mm magnet bar.' });
     return out;
   }
@@ -535,7 +535,7 @@ export async function createEngine({ Module, wasmUrl, parseFont, loadFont, icons
         const o = makeOnePiece(d, L); z = o.z; pauseAt = o.pauseAt; art = raise(d, L, z.plateTop);
         add('base', 'tag', 'base', o.base); add('plate', 'tag', 'plate', o.plate);
       } else {
-        z = heights(d);
+        z = heights(d, L.m);
         add('base', 'base', 'base', makeBase(d, L, z));
         const plate = makePlate(d, L, z);
         if (d.letters === 'inlay') { // printed face down: every color starts on the bed, level with the face
@@ -548,7 +548,7 @@ export async function createEngine({ Module, wasmUrl, parseFont, loadFont, icons
       const sp = d.mount === 'magnets' ? magnetSpots(d, L) : null;
       if (d.mount === 'magnets' && d.backer) add('backer', 'backer', 'base', makeBacker({ ...d, _sp: sp.sp }));
       const s = size2(L.outer);
-      return { parts, z, pauseAt, magnets: sp ? sp.xs : [], spacing: sp ? sp.sp : 0, size: { w: s.w, h: s.h, t: z.top }, nameCap: L.nameCap, teamCap: L.teamCap, checks: check(d, L, z), name: L.name };
+      return { parts, z, pauseAt, magnets: sp ? sp.xs : [], spacing: sp ? sp.sp : 0, size: { w: s.w, h: s.h, t: z.top }, nameCap: L.nameCap, teamCap: L.teamCap, checks: check(d, L, z), name: L.name, plate: L.m.plate, open: size2(L.open).w };
     });
   }
 
@@ -556,12 +556,12 @@ export async function createEngine({ Module, wasmUrl, parseFont, loadFont, icons
   function fitTest(d) {
     const t = { ...d, mount: 'flat' }, FITS = ['snug', 'normal', 'loose'];
     return scoped(() => {
-      const outer = outline('smooth', 44, 20).outer, open = off(outer, -frameById('slim').rim), z = heights(t), parts = [];
+      const outer = outline('smooth', 44, 20).outer, open = off(outer, -frameById('slim').rim), m = mech(44), z = heights(t, m), parts = [];
       const add = (id, role, color, m) => parts.push({ id, role, color, ...toMesh(m) }), word = f => center(textShape(f.toUpperCase(), SMALL_FONT, 0.08).cs);
-      add('base', 'base', 'base', makeBase(t, { outer, open, frame: 'slim' }, z));
+      add('base', 'base', 'base', makeBase(t, { outer, open, m, frame: 'slim' }, z));
       for (const f of FITS) {
         const txt = word(f).scale([5, 5]);
-        add('plate', 'face ' + f, 'plate', makePlate({ ...t, fit: f }, { open }, z)); add('letters', 'face ' + f, 'text', lifted(txt, z.plateTop, z.plateTop + M.raise));
+        add('plate', 'face ' + f, 'plate', makePlate({ ...t, fit: f }, { open, m }, z)); add('letters', 'face ' + f, 'text', lifted(txt, z.plateTop, z.plateTop + M.raise));
       }
       const r = d.md / 2 + 2.4, h = +(M.skin + up(d.mt + M.magnetDepth)).toFixed(3), s = 2 * r + 1.6; // one, two and three dots: snug, normal, loose
       let strip = slab(off(rect(-s, -0.01, s, 0.01), r - 0.01), 0, h, 0.4, 0.4);

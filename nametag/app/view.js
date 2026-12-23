@@ -2,6 +2,9 @@
 import * as T from '../vendor/three.min.js';
 import { filament } from '../engine/catalog.js';
 
+// A picture drawn in code, ready to put on a surface.
+export function paint(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }
+
 // A dark room with soft light panels. Its reflection is what makes edges and metallic plastics shine.
 export function studioLight(r) {
   const room = new T.Scene(), add = (x, y, z, w, h, k, tint = 0xffffff) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(tint).multiplyScalar(k), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m); };

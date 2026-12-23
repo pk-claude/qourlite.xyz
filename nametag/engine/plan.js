@@ -12,10 +12,11 @@ import { MECH, filament, purge } from './catalog.js';
 const GAP = 4, L = MECH.layer;
 
 // Share of the solid volume that is really plastic, minutes per gram, minutes to start a plate, to change a color and to
-// switch nozzles, and grams of prime tower per layer. Fitted to 180 plates sliced with Bambu Studio 2.9 at 0.2 mm.
+// switch nozzles, and grams of prime tower per layer. Fitted to 130 plates sliced with Bambu Studio 2.9 at 0.2 mm.
 // The skins of a frame are solid and its middle is sparse, so a thicker frame holds a smaller share.
-const FILL = { frames: h => Math.min(1, 0.14 + 2.52 / h), names: () => 0.963, tags: () => 0.59, tests: () => 0.95 }, PACE = { frames: 1.69, names: 2.36, tags: 1.95, tests: 2.2 };
-const START = 7, CHANGE = 1.4, SWITCH = 0.2, TOWER_G = 0.08, DENSITY = 1.26e-3;
+// The pace is for a part that covers 1000 mm2. Larger parts have longer straight runs, so a gram takes less time (see stack).
+const FILL = { frames: h => Math.min(0.78, 4.23 / h - 0.154), names: () => 0.949, tags: () => 0.543, tests: () => 0.95 }, PACE = { frames: 1.74, names: 2.46, tags: 1.87, tests: 2.2 };
+const START = 6.2, CHANGE = 1.7, SWITCH = 0.5, TOWER_G = 0.08, DENSITY = 1.26e-3;
 
 // What counts as better, in the steps the page shows: tenths of a gram and whole minutes. The rest only breaks ties.
 const GOALS = {
@@ -87,8 +88,11 @@ function merge(items, name) {
 const known = new WeakMap();
 function stack(objs) {
   const key = objs.length > 1 ? objs : objs[0].parts, out = known.get(key) || []; if (out.length) return out; known.set(key, out);
-  for (const o of objs) for (const p of o.parts) for (let n = p.lo, g = p.vol * DENSITY * FILL[o.kind]((p.hi - p.lo) * L) / Math.max(1, p.hi - p.lo); n < p.hi; n++) {
-    const layer = (out[n] ??= new Map()), c = layer.get(p.slot) || { g: 0, min: 0, what: new Set() }; c.g += g; c.min += g * PACE[o.kind]; c.what.add(p.name); layer.set(p.slot, c);
+  for (const o of objs) {
+    const pace = PACE[o.kind] * (sum(o.parts, p => p.vol) / o.t / (o.tiles?.length || 1) / 1000) ** -0.19;
+    for (const p of o.parts) for (let n = p.lo, g = p.vol * DENSITY * FILL[o.kind](o.t) / Math.max(1, p.hi - p.lo); n < p.hi; n++) {
+      const layer = (out[n] ??= new Map()), c = layer.get(p.slot) || { g: 0, min: 0, what: new Set() }; c.g += g; c.min += g * pace; c.what.add(p.name); layer.set(p.slot, c);
+    }
   }
   return out;
 }
@@ -173,13 +177,14 @@ export function makePlan(tags, printer, { ams = true, goal = 'waste', spots = []
     if (test) for (const f of ['snug', 'normal', 'loose']) frames.push(toObj('frames', by('face ' + f), 'Face ' + f));
     if (by('tag').length) whole.push({ ...toObj('tags', by('tag'), label(t, 'tag')), pause: t.built.pauseAt, tiers: [t.built.z.floor, t.built.z.plateTop] });
   }
-  const lab = o => slots[o.parts[0].slot - 1].label, sig = o => (test ? '' : o.parts.map(p => p.slot).join());
-  const groups = [ // faces share a plate only when they use the same colors in the same order
+  const lab = o => slots[o.parts[0].slot - 1].label, sig = o => (test ? '' : o.parts.map(p => (o.slots.length > 1 ? p.slot + '@' + p.lo : p.slot)).join());
+  const groups = [ // faces share a plate only when they use the same colors at the same heights
     ...byKey(frames, sig).map(objs => ({ objs, kind: 'frames', name: test ? 'Fit test' : `Frames ${lab(objs[0])}` })),
     ...byKey(names, o => sig(o) + (o.flush ? 'f' : '')).map(objs => ({ objs, kind: 'names', name: `Names ${lab(objs[0])}`, solo: objs[0].flush })),
     ...byKey(whole, o => [sig(o), o.pause, o.tiers].join('|')).map(objs => ({ objs, kind: 'tags', name: 'Tags', solo: true })),
   ];
-  const dual = !!printer.dual && ams, one = tags.length === 1, swaps = groups.some(g => stack([g.objs[0]]).some(l => l.size > 1)); // swaps = two colors in one layer, so a tower is needed whatever the order
+  for (const same of byKey(groups, g => g.name)) if (same.length > 1) same.forEach((g, i) => { g.name += ' ' + String.fromCharCode(65 + i); }); // Names Orange A, Names Orange B
+  const dual = !!printer.dual && ams, one = tags.length === 1, swaps = groups.some(g => stack(g.objs).some(l => l.size > 1)); // swaps = two colors in one layer, so a tower is needed whatever the order
   const reach = (list, map, tower) => bedArea(printer, uniq(list.flatMap(o => o.slots.map(s => map[s - 1]))), tower && uniq(list.flatMap(o => o.slots)).length > 1);
   const alone = (g, map) => { const all = pack(g.objs, reach(g.objs, map, swaps)); return all.map((items, i) => ({ name: all.length > 1 ? `${g.name} ${i + 1}` : g.name, kind: g.kind, items })); };
 
@@ -188,8 +193,9 @@ export function makePlan(tags, printer, { ams = true, goal = 'waste', spots = []
     if (ams || groups.length > 5) yield ['plates', apiece.flat()]; else for (const o of orders(apiece)) yield ['plates', o.flat().map(p => ({ ...p }))]; // by hand the order of the plates matters too
     if (!ams || test || apart) return;
     if (!swaps) {
-      const units = [], rest = []; groups.forEach((g, i) => { if (g.solo) rest.push(...apiece[i]); else if (one) units.push(...g.objs); else for (const p of apiece[i]) units.push({ ...(p.items.length > 1 ? merge(p.items, p.name) : p.items[0]), plate: p }); });
-      if (units.length > 1) for (const o of units.length > 5 ? chains(units, slots) : orders(units)) yield ['job', [...rows(o, l => reach(l, map), map, printer).map(items => (items.length > 1 ? { name: one ? names[0].name.replace(/ face$/, '') : items.length === units.length && !rest.length ? `${tags.length} tags` : items.map(q => q.name).join(', '), kind: 'job', byObject: true, items } : items[0].plate || { name: items[0].name, kind: items[0].kind, items })), ...rest].map(p => ({ ...p }))];
+      const rest = groups.flatMap((g, i) => (g.solo ? apiece[i] : [])), open = groups.map((g, i) => [g, i]).filter(([g]) => !g.solo), grouped = open.flatMap(([, i]) => apiece[i].map(p => ({ ...(p.items.length > 1 ? merge(p.items, p.name) : p.items[0]), plate: p })));
+      // One small tag prints part by part. The frame and backer of a big one become one part, which saves the room the print head needs between them.
+      for (const units of one ? [open.flatMap(([g]) => g.objs), grouped] : [grouped]) if (units.length > 1) for (const o of units.length > 5 ? chains(units, slots) : orders(units)) yield ['job', [...rows(o, l => reach(l, map), map, printer).map(items => (items.length > 1 ? { name: one ? names[0].name.replace(/ face$/, '') : items.length === units.length && !rest.length ? `${tags.length} tags` : items.map(q => q.name).join(', '), kind: 'job', byObject: true, items } : items[0].plate || { name: items[0].name, kind: items[0].kind, items })), ...rest].map(p => ({ ...p }))];
     }
     if (!whole.length && groups.length > 1) { const all = groups.flatMap(g => g.objs), full = pack(all, reach(all, map, true)); yield ['mixed', full.map((items, i) => ({ name: full.length > 1 ? `Plate ${i + 1}` : 'Everything', kind: 'mixed', items }))]; }
   }

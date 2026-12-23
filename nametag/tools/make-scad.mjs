@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 import * as opentype from '../vendor/opentype.min.mjs';
 import Module from '../vendor/manifold.js'; import { createEngine } from '../engine/geometry.js';
-import { MECH as M, SIZES, SHAPES, FRAMES, LETTERS, SURFACES, TRIMS, LAYOUTS, FONTS, THEMES, MAGNETS, SMALL_FONT, NUMBER_FONT, fontById, filament } from '../engine/catalog.js';
+import { MECH as M, SIZES, DEFAULT, WIDE, mech, zoom, SHAPES, FRAMES, LETTERS, SURFACES, TRIMS, LAYOUTS, FONTS, THEMES, MAGNETS, SMALL_FONT, NUMBER_FONT, fontById, filament } from '../engine/catalog.js';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), q = JSON.stringify;
 const read = f => JSON.parse(fs.readFileSync(path.join(root, 'data', f))), icons = read('icons.json'), surfaces = read('surfaces.json');
 const engine = await createEngine({ Module, icons, surfaces }), CS = engine.wasm.CrossSection;
@@ -35,8 +35,8 @@ const half = (c, tol = 0.5) => {
   const run = (i, j) => { let k = 0, m = tol; for (let n = i + 1; n < j; n++) { const d = far(r[i], r[n], r[j]); if (d > m) { m = d; k = n; } } return k ? [...run(i, k), ...run(k, j)] : [r[i]]; };
   return pack([...run(0, r.length - 1), r.at(-1)].flat());
 };
-const card = (shape, { w, h }) => engine.scoped(() => {
-  const { body, outer } = engine.outline(shape, w, h), slim = FRAMES[0].rim, open = body.offset(-slim, 'Round', 2, 64), bolts = engine.boltSpots(open);
+const card = (shape, { w, h }) => engine.scoped(() => { // drawn small, enlarged in the template
+  const k = zoom(w, h), { body, outer } = engine.outline(shape, w / k, h / k), slim = (FRAMES[0].rim + mech(w).rim) / k, open = body.offset(-slim, 'Round', 2, 64), bolts = engine.boltSpots(open);
   return `[${body === outer ? '""' : half(outer)}, ${half(body)}, ${half(body.offset(-slim - 1.4, 'Round', 2, 64), 1.2)}, [${[bolts[0], bolts[2]].flat().map(v => +v.toFixed(2))}]]`;
 });
 const PROCEDURAL = ['tread', 'hex', 'carbon', 'brushed', 'chevron', 'grid', 'rays', 'halftone', 'brick', 'knit', 'hazard', 'vents', 'plaid', 'waves']; // drawn by formulas in the template
@@ -46,19 +46,23 @@ const drawn = (id, s) => engine.scoped(() => { // the other patterns travel as o
   }).filter(Boolean);
   return `[${q(s.label)}, ${s.raise}, [${out}]]`;
 });
+const sized = s => `${s.label} ${s.w} x ${s.h} mm`, wide = mech(WIDE);
 const labels = l => l.map(x => x.label).join(', '), labelOf = (l, id) => l.find(x => x.id === id).label, side = { left: 'Left', right: 'Right', both: 'Both' };
 const iconLabel = id => icons.find(i => i.id === id).label;
 const mag = m => `${m.d} x ${m.t} mm${m.best ? ' best pick' : ''}`;
 const v = o => `[${[o.snug, o.normal, o.loose]}]`;
 const fill = {
   DEFAULT_THEME: THEMES[0].label, SHAPES: labels(SHAPES), FRAMES: labels(FRAMES), SURFACES: labels(SURFACES), LETTERS: labels(LETTERS.filter(l => l.id !== 'inlay')), TRIMS: labels(TRIMS), LAYOUTS: labels(LAYOUTS), THEMES: THEMES.map(t => t.label).join(', '), FONTS: FONTS.map(f => f.label).join(', '), ICONS: icons.map(i => i.label).join(', '),
+  SIZES: SIZES.map(sized).join(', '), DEFAULT_SIZE: sized(SIZES.find(s => s.w === DEFAULT.w)), SIZE_TABLE: SIZES.map(s => { const k = zoom(s.w, s.h); return `[${q(sized(s))}, ${s.w}, ${s.h}, ${k}, ${s.h / k < 30 ? '66, 17' : '76, 22'}]`; }).join(', '),
   MAGNETS: MAGNETS.map(mag).join(', '), MAGNET_TABLE: MAGNETS.map(m => `[${q(mag(m))}, ${m.d}, ${m.t}]`).join(', '),
-  NUMBERS: `layer = ${M.layer}; skin = ${M.skin}; plate = ${M.plate}; raise = ${M.raise}; edge_layer = ${M.edge}; over = ${M.over}; mold = ${M.mold}; rim_above = ${M.rimAbove};
-lip_over = ${M.lipOver}; lip_start = ${M.lipStart}; tab = ${M.tab}; tab_short = ${M.tabShort}; band = ${M.band}; bump = ${M.pad}; hole = ${M.hole};
+  NUMBERS: `layer = ${M.layer}; skin = ${M.skin}; raise = ${M.raise}; edge_layer = ${M.edge}; over = ${M.over}; mold = ${M.mold}; rim_above = ${M.rimAbove};
+lip_start = ${M.lipStart}; tab_short = ${M.tabShort}; band_most = ${M.band}; bump = ${M.pad}; hole = ${M.hole};
 side = ${v(M.side)}; magnet_rib = ${v(M.magnetRib)}; // snug, normal, loose
-magnet_gap = ${M.magnetGap}; magnet_depth = ${M.magnetDepth}; spacing = ${M.spacing}; spacing_small = ${M.spacingSmall}; flat_floor = ${M.flatFloor};`,
+magnet_gap = ${M.magnetGap}; magnet_depth = ${M.magnetDepth}; spacing_small = ${M.spacingSmall}; flat_floor = ${M.flatFloor};
+// A long face bends more easily, so tags of ${WIDE} mm and up get a stiffer face, a deeper hold and magnets further apart: [narrow, wide]
+broad_from = ${WIDE}; plates = ${q([M.plate, wide.plate])}; tabs = ${q([M.tab, wide.tab])}; lips = ${q([M.lipOver, wide.lipOver])}; spacings = ${q([M.spacing, wide.spacing])}; rims = ${q([M.rim, wide.rim])};`,
   THEME_TABLE: THEMES.map(t => `  [${[t.label, ...[t.base, t.plate, t.edge, t.text].map(c => filament(c).hex), labelOf(SHAPES, t.shape), labelOf(FRAMES, t.frame), labelOf(SURFACES, t.surface), t.ink, labelOf(LETTERS, t.letters), labelOf(TRIMS, t.trim), labelOf(LAYOUTS, t.layout), fontById(t.font).label, iconLabel(t.icon), side[t.iconPos], t.upper].map(s => q(s)).join(', ')}]`).join(',\n'),
-  SHAPE_TABLE: SHAPES.filter(s => s.id !== 'contour').map(s => `  [${q(s.label)}, ${Object.values(SIZES).map(z => card(s.id, z)).join(', ')}]`).join(',\n'), TRIAL_SHAPE: card('smooth', { w: 44, h: 20 }),
+  SHAPE_TABLE: SHAPES.filter(s => s.id !== 'contour').map(s => `  [${q(s.label)}, ${SIZES.map(z => card(s.id, z)).join(', ')}]`).join(',\n'), TRIAL_SHAPE: card('smooth', { w: 44, h: 20 }),
   FRAME_TABLE: FRAMES.map(f => `[${q(f.label)}, ${f.rim}]`).join(', '), TRIM_TABLE: TRIMS.map(t => `[${q(t.label)}, ${t.pad}]`).join(', '),
   DRAWN_TABLE: Object.entries(surfaces).filter(([id]) => !PROCEDURAL.includes(id)).map(([id, s]) => '  ' + drawn(id, s)).join(',\n'),
   FONT_TABLE: FONTS.map(f => '  ' + font(f.id)).join(',\n'), SMALL_FONT: font(SMALL_FONT), NUMBER_FONT: font(NUMBER_FONT),

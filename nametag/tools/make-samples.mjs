@@ -34,7 +34,7 @@ const x = { spots: ['', '', '', '', 'orange'] }; // orange on the outside spool
 await save('fit-x2d', 'x2d', [me], { ...x, fit: true }); await save('fit-a1mini', 'a1mini', [me], { fit: true });
 await save('crew10-x2d', 'x2d', crew, x); await save('crew10-a1mini', 'a1mini', crew);
 for (const [id, ...rest] of [['x2d', x], ['a1mini', {}]]) for (const c of COLLECTIONS) await save(`looks-${c.id}-${id}`, id, THEMES.filter(t => t.group === c.id).map(({ id: theme, label, group, ...look }) => ({ ...me, ...look, theme })), ...rest);
-await save('mixed-x2d', 'x2d', [{ ...me, shape: 'contour' }, { ...me, mount: 'bar' }, { ...me, mount: 'flat' }, { ...me, size: 'l', count: 3 }, { ...me, accent: 'yellow' }], x);
+await save('mixed-x2d', 'x2d', [{ ...me, shape: 'contour' }, { ...me, mount: 'bar' }, { ...me, mount: 'flat' }, { ...me, count: 3 }, { ...me, accent: 'yellow' }], x);
 await save('byhand-a1mini', 'a1mini', [me], { ams: false }); await save('byhand-onepiece-p1s', 'p1s', [{ ...me, build: 'solid' }], { ams: false });
 fs.writeFileSync(path.join(out, 'expected.json'), JSON.stringify(log, null, 1));
 console.log(`${log.length} files written to ${out}`);

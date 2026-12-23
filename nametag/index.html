@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="app/style.css">
 <link rel="modulepreload" href="app/stage.js">
 <link rel="modulepreload" href="app/view.js">
+<link rel="modulepreload" href="app/things.js">
 <link rel="modulepreload" href="app/print.js">
 <link rel="modulepreload" href="app/sketch.js">
 <link rel="modulepreload" href="engine/catalog.js">
@@ -32,11 +33,13 @@
   <canvas id="view" tabindex="0" role="img" aria-label="3D preview of your tag. Drag or use the arrow keys to turn it."></canvas>
   <p class="wait boot" id="boot">Building your tag</p>
   <div class="calls" id="calls" aria-hidden="true"></div>
+  <div class="calls sizes" id="sizes" aria-hidden="true"></div>
   <div class="notes" id="notes" role="status" aria-live="polite"></div>
   <div class="foot" id="foot">
     <p class="spec" id="size"></p>
     <div class="seg" id="views" role="group" aria-label="View">
       <button type="button" data-view="front" aria-pressed="true">Front</button>
+      <button type="button" data-view="scale" aria-pressed="false">To scale</button>
       <button type="button" data-view="apart" aria-pressed="false">Taken apart</button>
       <button type="button" data-view="back" aria-pressed="false">Back</button>
     </div>
