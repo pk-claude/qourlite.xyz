@@ -59,14 +59,15 @@ Letter_color = "#FFFFFF"; // color
 look_table = [
 /*THEME_TABLE*/
 ];
-// shape: [label, slim, standard, large]. Each size: [outside, opening shape, bead line] as the right half from top to bottom in 1/100 mm, then two bolt spots
+// Outlines and letter widths are stored as text, two letters per number: see unpack() below.
+// shape: [label, slim, standard, large]. Each size: [outside, opening shape, bead line] as the right half from top to bottom in 1/40 mm, then two bolt spots
 shape_table = [
 /*SHAPE_TABLE*/
 ];
 trial_shape = /*TRIAL_SHAPE*/; // the small frame of the fit test
 frame_table = [/*FRAME_TABLE*/]; // [label, visible width]
 trim_table = [/*TRIM_TABLE*/]; // [label, room it needs]
-// drawn patterns: [label, raised, right half as pieces of [middle x, middle y, reach, points, paths]] in 1/20 mm
+// drawn patterns: [label, raised, right half as a list of pieces, each an outline and its holes] in 1/20 mm
 drawn_table = [
 /*DRAWN_TABLE*/
 ];
@@ -78,7 +79,7 @@ small_font = /*SMALL_FONT*/;
 number_font = /*NUMBER_FONT*/;
 // magnet: [label, diameter, thickness]
 magnet_table = [/*MAGNET_TABLE*/];
-// picture: [label, width, height, points, outlines]
+// picture: [label, width, height, outlines]
 picture_table = [
 /*PICTURE_TABLE*/
 ];
@@ -89,10 +90,15 @@ function sub(s, a, b) = a >= b ? "" : str(s[a], sub(s, a + 1, b));
 function trim(s) = len(s) == 0 ? "" : s[0] == " " ? trim(sub(s, 1, len(s))) : s[len(s) - 1] == " " ? trim(sub(s, 0, len(s) - 1)) : s;
 function at(s, c, i = 0) = i >= len(s) ? -1 : s[i] == c ? i : at(s, c, i + 1);
 function split(s, c) = let (i = at(s, c)) i < 0 ? [trim(s)] : concat([trim(sub(s, 0, i))], split(sub(s, i + 1, len(s)), c));
+function digit(c) = let (n = ord(c)) n >= 97 ? n - 71 : n >= 65 ? n - 65 : n >= 48 ? n + 4 : n == 43 ? 62 : 63;
+function number(s, i) = digit(s[2 * i]) * 64 + digit(s[2 * i + 1]) - 2048;
+function unpack(s, k = 1) = [for (i = [0:2:len(s) / 2 - 1]) [number(s, i), number(s, i + 1)] / k];
+function join_points(r) = [for (p = r) each p];
+function paths(r, i = 0, n = 0) = i >= len(r) ? [] : concat([[for (k = [0:len(r[i]) - 1]) n + k]], paths(r, i + 1, n + len(r[i])));
 function big(c) = let (n = ord(c)) (n >= 97 && n <= 122) || (n >= 224 && n <= 254 && n != 247) ? chr(n - 32) : c;
 function cased(s, i = 0) = !capitals ? s : i >= len(s) ? "" : str(big(s[i]), cased(s, i + 1));
 function total(v, i = 0) = i >= len(v) ? 0 : v[i] + total(v, i + 1);
-function advance(f, c) = let (n = ord(c) - 32, w = f[3][n]) w == undef || w == 0 ? 850 : w;
+function advance(f, c) = let (n = ord(c) - 32, w = n < 0 || n > 223 ? 0 : 2 * number(f[3], n)) w == 0 ? 850 : w;
 function wide(s, f, space) = len(s) == 0 ? 0 : total([for (c = s) advance(f, c)]) / 1000 * space; // in capital heights
 function hangs(s) = max([0, for (c = s) c == "g" || c == "j" || c == "p" || c == "q" || c == "y" ? 0.3 : c == "J" ? font[5] : c == "Q" ? font[6] : 0]);
 function rises(s) = len([for (c = s) if (ord(c) >= 192 && ord(c) <= 221) 1]) > 0 ? 0.3 : 0; // accents on capitals
@@ -130,10 +136,9 @@ people = test ? [["FIT", ""]] : concat([[Name, Second_line]], [for (s = split(Mo
 // ---------- outlines as points ----------
 function flip(v) = [for (i = [len(v) - 1:-1:0]) v[i]];
 function whole(h) = concat(h, [for (p = flip(h)) if (abs(p[0]) > 0.001) [-p[0], p[1]]]);
-function mm(h, k = 100) = [for (p = h) p / k];
 card = test ? trial_shape : cut ? undef : find(shape_table, shape)[Size[1] == "l" ? 1 : Size[0] == "L" ? 3 : 2];
-body = card == undef ? undef : mm(card[1]);
-outer_points = card == undef ? undef : whole(len(card[0]) == 0 ? body : mm(card[0]));
+body = card == undef ? undef : unpack(card[1], 40);
+outer_points = card == undef ? undef : whole(len(card[0]) == 0 ? body : unpack(card[0], 40));
 body_top = body == undef ? H / 2 : body[0][1]; body_bottom = body == undef ? -H / 2 : min([for (p = body) p[1]]);
 half_width = body == undef ? undef : [for (p = body) [p[1], p[0]]];
 // Evenly spaced points along a closed outline: [x, y, direction]
@@ -145,6 +150,7 @@ function walk(p, pitch, even = 4) = let (n = len(p), q = concat(p, [p[0]]), d = 
 apron = picture_name == "Apron" || picture_name == "Plain apron";
 pic = picture_name == "None" || test ? undef : find(picture_table, apron && len(Number_on_apron) > 0 ? "Plain apron" : picture_name);
 both = picture_side == "Both";
+pic_rings = pic == undef ? [] : [for (r = pic[3]) unpack(r)];
 sides = pic == undef ? 0 : both ? 2 : 1;
 panel = plan == "Icon panel" && sides > 0 && !cut;
 open_height = body_top - body_bottom - 2 * rim;
@@ -181,7 +187,7 @@ function best(k, name, team, banner) = let (o = [for (c = choices(name)) pick(k,
 function middle(banner) = cut ? 0 : (body_top + body_bottom) / 2 + (banner ? (band_height + 1.4 - pad) / 2 : 0);
 function icon_x(a) = a[11] / 2 - a[0] / 2;
 function text_x(a) = !sides || both ? 0 : (picture_side == "Right" ? -1 : 1) * (a[0] + a[2]) / 2;
-function clear_of_bolts(x0, y0, x1, y1) = trim_line != "Corner bolts" || len([for (i = [0, 2], s = [-1, 1]) let (b = [s * card[3][i], card[3][i + 1]] / 100) if (norm([b[0] - min(x1, max(x0, b[0])), b[1] - min(y1, max(y0, b[1]))]) < 2.4 + grow) 1]) == 0;
+function clear_of_bolts(x0, y0, x1, y1) = trim_line != "Corner bolts" || len([for (i = [0, 2], s = [-1, 1]) let (b = [s * card[3][i], card[3][i + 1]]) if (norm([b[0] - min(x1, max(x0, b[0])), b[1] - min(y1, max(y0, b[1]))]) < 2.4 + grow) 1]) == 0;
 function fits(a, y) = let (m = pad - 0.05, x = text_x(a), nw = a[4] / 2, t = y + a[10] / 2, ix = icon_x(a) + a[0] / 2, n2 = a[7] > 0 ? wide_team(a) / 2 : 0)
   inside(abs(x) + nw, t, m) && inside(abs(x) + nw, t - a[5], m) && inside(abs(x) + n2, y - a[10] / 2, m) && inside(abs(x) + nw, min(t, max(t - a[5], 0)), m) && inside(abs(x) + n2, min(t - a[5], max(y - a[10] / 2, 0)), m) // the middle, for shapes with a waist
   && (!sides || (inside(ix * 0.98, y + a[1] * 0.45, m) && inside(ix * 0.98, y - a[1] * 0.45, m) && inside(ix, y, m)))
@@ -195,7 +201,7 @@ step = cut ? 0.2 : 0.1; // slope slices: outlines cut to a name have far more po
 // ---------- 2D artwork ----------
 module words(s, f, cap, space, h = "center") text(s, size = cap / (1.38889 * f[2]), font = f[1], halign = h, spacing = space);
 module picture(h) difference() {
-  scale(h / pic[2] / 1000) polygon(points = pic[3], paths = pic[4]);
+  scale(h / pic[2] / 1000) polygon(points = join_points(pic_rings), paths = paths(pic_rings));
   if (apron && len(Number_on_apron) > 0) { nw = wide(Number_on_apron, number_font, 1.1); u = h / pic[2]; s = u * min(0.235, 0.6 / nw); translate([0, -0.235 * u - s / 2]) words(Number_on_apron, number_font, s, 1.1); }
 }
 module wrap(r, close) offset(r = -close, $fn = 16) offset(r = r + close, $fn = 16) children(); // grows a shape and closes small gaps
@@ -216,7 +222,7 @@ module panels(name, team) if (panel) { a = layout(name, team, banner_for(team));
 module trim_art(name, team) {
   module ring(a, b) difference() { offset(r = -a) opening(name, team); offset(r = -b) opening(name, team); }
   y1 = body_top - rim; y0 = body_bottom + rim; w = open_width / 2; shrink = 1 - 2 * (rim - 1.7) / W; shrink_y = 1 - 2 * (rim - 1.7) / H;
-  track = card == undef ? [] : [for (p = whole(mm(card[2]))) [p[0] * shrink, p[1] * shrink_y]];
+  track = card == undef ? [] : [for (p = whole(unpack(card[2], 40))) [p[0] * shrink, p[1] * shrink_y]];
   if (trim_line == "Fine line") ring(0.9, 1.5);
   if (trim_line == "Double line") { ring(0.8, 1.4); ring(2, 2.6); }
   if (trim_line == "Corner brackets") intersection() { ring(0.8, 1.7); for (s = [-1, 1]) { translate([s * (w - H * 0.15), 0]) difference() { square([H * 0.3, H], center = true); square([H, 2 * (min(y1, -y0) - H * 0.24)], center = true); } } }
@@ -224,7 +230,7 @@ module trim_art(name, team) {
   if (trim_line == "Beads") for (p = walk(track, 2.5)) translate([p[0], p[1]]) circle(0.62, $fn = 16);
   if (trim_line == "Ruler ticks") intersection() { offset(r = -0.6) opening(name, team); for (i = [-ceil(w / 2):ceil(w / 2)], s = [0, 1]) { l = i % 5 == 0 ? 2.6 : 1.9; b = i % 5 == 0 ? 0.7 : 0.54; translate([i * 2 - b / 2, s ? y1 - l : y0]) square([b, l]); } }
   if (trim_line == "Hazard edge") intersection() { ring(0.5, 2.5); scale(0.55) stripes(); }
-  if (trim_line == "Corner bolts") for (i = [0, 2], s = [-1, 1]) translate([s * card[3][i], card[3][i + 1]] / 100) difference() { circle(1.75, $fn = 6); rotate(s * 60) square([1.9, 0.6], center = true); }
+  if (trim_line == "Corner bolts") for (i = [0, 2], s = [-1, 1]) translate([s * card[3][i], card[3][i + 1]]) difference() { circle(1.75, $fn = 6); rotate(s * 60) square([1.9, 0.6], center = true); }
 }
 module ink_art(name, team) { // everything in the letter color
   if (test) translate([0, -2.5]) words(Clip_feel == "Normal" ? "NORMAL" : Clip_feel == "Snug" ? "SNUG" : "LOOSE", small_font, 5, 1.08);
@@ -242,7 +248,8 @@ module under_art(name, team) if (two) { // outlines, shadows and panels, printed
 
 // ---------- patterns ----------
 pattern_on = pattern != "Plain" && !test;
-drawn = find(drawn_table, pattern);
+drawn = pattern_on ? find(drawn_table, pattern) : undef;
+pieces = drawn == undef ? [] : [for (p = drawn[2]) let (r = [for (o = p) unpack(o, 20)], x = [for (v = r[0]) v[0]], y = [for (v = r[0]) v[1]], c = [min(x) + max(x), min(y) + max(y)] / 2) [c, max([for (v = r[0]) norm(v - c)]), r]]; // [middle, reach, outline and holes] in mm
 raised = drawn != undef ? drawn[1] : len([for (p = ["Tread plate", "Carbon fiber", "Sunburst", "Halftone", "Holiday knit", "Hazard stripes", "Flannel"]) if (p == pattern) 1]) > 0;
 loose = len([for (p = ["Foliage", "Starfield", "Confetti", "Halftone", "Tread plate"]) if (p == pattern) 1]) > 0; // small shapes that are left out whole near the artwork
 layered = two || (pattern_on && printed);
@@ -254,7 +261,7 @@ function boxes(name, team) = let (n = banner_for(team), a = layout(name, team, n
 function free(b, x, y, r) = len([for (q = b) if (norm([x - min(q[2], max(q[0], x)), y - min(q[3], max(q[1], y))]) < r) 1]) == 0;
 module pattern_art(b) {
   X = W / 2; Y = H / 2;
-  if (drawn != undef) for (m = [-1, 1]) scale([m / 20, 1 / 20]) for (p = drawn[2]) if (!loose || (p[0] < X * 20 + 40 && free(b, m * p[0] / 20, p[1] / 20, p[2] / 40))) polygon(points = p[3], paths = p[4]);
+  if (drawn != undef) for (m = [-1, 1]) scale([m, 1]) for (p = pieces) if (!loose || (p[0][0] < X + 2 && free(b, m * p[0][0], p[0][1], p[1] / 2))) polygon(points = join_points(p[2]), paths = paths(p[2]));
   if (pattern == "Tread plate") for (i = [-13:13], j = [-6:6]) if (free(b, i * 3.3, j * 3.3, 0.9)) translate([i * 3.3, j * 3.3]) rotate((i + j) % 2 != 0 ? 45 : -45) lens(3.9, 1.35);
   if (pattern == "Honeycomb") { dx = 2.75 * sqrt(3); difference() { square([W, H], center = true); for (j = [-5:5], i = [-10:10]) translate([(i + (j % 2 != 0 ? 0.5 : 0)) * dx, j * 4.125]) rotate(30) circle(2.39, $fn = 6); } }
   if (pattern == "Carbon fiber") for (i = [0:33], j = [-16:16], m = [-1, 1]) if ((i + j + 40) % 4 == 0) translate([m * (i + 0.5) * 1.35, (j + 0.5) * 1.35]) square([1.323, 2.538], center = true);
