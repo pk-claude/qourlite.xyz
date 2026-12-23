@@ -120,7 +120,7 @@ function variant(kind, val) { // this tag with one thing changed
   if (kind === 'iconPos' && !o.icon) o.icon = 'apron'; if (kind === 'layout' && val === 'banner' && !o.team) o.team = 'TEAM'; if (kind === 'layout' && val === 'panel' && o.iconPos === 'none') o.iconPos = 'left';
   return clean(o);
 }
-const CLOSE = { frame: { close: 0.7, spin: -0.5, tilt: 0.42 }, size: null }, wait = ms => new Promise(r => setTimeout(r, ms));
+const CLOSE = { frame: { close: 0.42, spin: -0.42, tilt: 0.46, at: [0.62, 0.5] }, size: null }, wait = ms => new Promise(r => setTimeout(r, ms));
 let pumping = false;
 async function pump() {
   if (pumping) return; pumping = true;

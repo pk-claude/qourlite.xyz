@@ -47,10 +47,10 @@ export function createShots(w = 480, h = 236) {
     for (const p of b.parts) if (p.role !== 'backer') { const m = new T.Mesh(solid(p), plastic(colorOf(d, p.color), null, p.id === 'plate' ? b.z.plateTop - 0.02 : -99)); m.position.z = -b.size.t / 2; g.add(m); }
     return {
       draw(canvas, o) {
-        const { spin, tilt, close } = { ...REST, ...o }, f = Math.tan(cam.fov * Math.PI / 360); tag.add(g); tag.rotation.set(tilt, spin, 0);
+        const { spin, tilt, close, at = [0, 0] } = { ...REST, ...o }, f = Math.tan(cam.fov * Math.PI / 360); tag.add(g); tag.rotation.set(tilt, spin, 0);
         cam.position.z = close * Math.max((b.size.w * Math.cos(REST.spin) + 11) / (2 * f * cam.aspect), (b.size.h + 9) / (2 * f)); cam.clearViewOffset(); cam.updateMatrixWorld(); tag.updateMatrixWorld();
         let lo = [9, 9], hi = [-9, -9]; for (const x of [-1, 1]) for (const y of [-1, 1]) { const v = new T.Vector3(x * b.size.w / 2, y * b.size.h / 2, 0).applyMatrix4(tag.matrixWorld).project(cam); lo = [Math.min(lo[0], v.x), Math.min(lo[1], v.y)]; hi = [Math.max(hi[0], v.x), Math.max(hi[1], v.y)]; }
-        cam.setViewOffset(w, h, (lo[0] + hi[0]) / 4 * w, -(lo[1] + hi[1]) / 4 * h, w, h); r.render(scene, cam); tag.remove(g); // centered as the eye sees it
+        const aim = i => (lo[i] + hi[i] + at[i] * (hi[i] - lo[i])) / 4; cam.setViewOffset(w, h, aim(0) * w, -aim(1) * h, w, h); r.render(scene, cam); tag.remove(g); // centered as the eye sees it, or aimed at a corner
         if (canvas.width !== w) { canvas.width = w; canvas.height = h; } const x = canvas.getContext('2d'); x.clearRect(0, 0, w, h); x.drawImage(r.domElement, 0, 0);
       },
       free() { for (const m of g.children) { m.geometry.dispose(); m.material.dispose(); } },
