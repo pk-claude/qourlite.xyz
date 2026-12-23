@@ -1,10 +1,32 @@
-// Decides what goes on which plate so colors are never mixed without a reason.
-//   Plate "Frames": frames and magnet backers, one color, no filament changes.
-//   Plate "Names":  the clip-in faces. Every color starts at its own height, so a whole team needs one or two changes.
-// A single tag is one plate and one job instead: its parts are printed one after the other, in the order that purges less.
+// Decides what prints when, so that as little plastic as possible is pushed out between colors.
+//
+// A group is everything with the same colors at the same heights: all frames of one color, or all faces of one look.
+// Inside a group every color starts at its own height, so a whole team needs one or two color changes, however many tags there are.
+// The groups can be laid out in three ways:
+//   job     one group after the other on the same plate. A color is finished before the next one starts.
+//   plates  every group on a plate of its own.
+//   mixed   everything side by side. Colors swap inside the layers, which takes a prime tower and a lot of purging.
+// Each way is tried in every order and with every color on the second nozzle. The goal decides which one wins.
 import { MECH, filament, purge } from './catalog.js';
 
-const GAP = 5;
+const GAP = 4, L = MECH.layer;
+
+// Share of the solid volume that is really plastic, minutes per gram, minutes to start a plate, to change a color and to
+// switch nozzles, and grams of prime tower per layer. Fitted to 180 plates sliced with Bambu Studio 2.9 at 0.2 mm.
+// The skins of a frame are solid and its middle is sparse, so a thicker frame holds a smaller share.
+const FILL = { frames: h => Math.min(1, 0.14 + 2.52 / h), names: () => 0.963, tags: () => 0.59, tests: () => 0.95 }, PACE = { frames: 1.69, names: 2.36, tags: 1.95, tests: 2.2 };
+const START = 7, CHANGE = 1.4, SWITCH = 0.2, TOWER_G = 0.08, DENSITY = 1.26e-3;
+
+// What counts as better. A gram is worth 100 minutes, so nobody waits half an hour to save a crumb.
+const GOALS = {
+  waste: p => p.lost + p.minutes / 100,
+  time: p => p.minutes + p.plates.length * 4 + p.lost / 10,
+  plates: p => p.plates.length * 1000 + p.lost + p.minutes / 100,
+};
+
+const sum = (list, f) => list.reduce((a, x) => a + f(x), 0), uniq = list => [...new Set(list)];
+const byKey = (list, key) => { const m = new Map(); for (const o of list) { const k = key(o); if (!m.has(k)) m.set(k, []); m.get(k).push(o); } return [...m.values()]; };
+const orders = list => (list.length < 2 ? [list] : list.flatMap((x, i) => orders(list.filter((_, j) => j !== i)).map(o => [x, ...o])));
 
 function pack(objs, area) { // simple shelves, widest first, then centred on the plate
   const W = area.x1 - area.x0, H = area.y1 - area.y0, plates = [];
@@ -41,109 +63,153 @@ function settle(parts, flip) {
 // Strip along the back of the bed that is kept free when a plate needs a prime tower.
 export const TOWER = 48;
 
-// The part of the bed that every nozzle in use can reach, less a margin.
+// The part of the bed that every nozzle in use can reach, less a margin. Some printers cut and wipe in the front left
+// corner. A plate stays behind it; a single object may also stand beside it (see rows).
+const CORNER = [20, 30];
 function bedArea(printer, nozzles, tower) {
-  const [w, d] = printer.bed, m = 8, r = nozzles.map(n => printer.reach?.[n - 1] || [0, w]);
-  return { x0: Math.max(...r.map(q => q[0])) + m, x1: Math.min(...r.map(q => q[1])) - m, y0: printer.exclude?.length ? 30 : m, y1: d - 12 - (tower ? TOWER : 0) };
+  const [w, d] = printer.bed, r = nozzles.map(n => printer.reach?.[n - 1] || [0, w]);
+  return { x0: Math.max(...r.map(q => q[0])) + 5, x1: Math.min(...r.map(q => q[1])) - 5, y0: printer.exclude?.length ? CORNER[1] : 8, y1: d - 12 - (tower ? TOWER : 0) };
 }
 
-// tags: [{ design, built }]
-export function makePlan(tags, printer, { ams = true, spool = '' } = {}) {
+// Everything in one color of one group becomes one part, so a whole crew can be recolored with one click in Bambu Studio.
+function merge(items, name) {
+  const x0 = Math.min(...items.map(o => o.x - o.w / 2)), x1 = Math.max(...items.map(o => o.x + o.w / 2)), y0 = Math.min(...items.map(o => o.y - o.h / 2)), y1 = Math.max(...items.map(o => o.y + o.h / 2)), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const all = items.flatMap(o => o.parts.map(p => ({ ...p, dx: o.x - cx, dy: o.y - cy })));
+  const parts = byKey(all, p => p.name + p.slot).map(list => {
+    const pos = new Float32Array(sum(list, p => p.pos.length)), tri = new Uint32Array(sum(list, p => p.tri.length)); let a = 0, b = 0;
+    for (const p of list) { const at = a / 3; for (let i = 0; i < p.pos.length; i += 3) { pos[a++] = p.pos[i] + p.dx; pos[a++] = p.pos[i + 1] + p.dy; pos[a++] = p.pos[i + 2]; } for (const t of p.tri) tri[b++] = t + at; }
+    return { ...list[0], pos, tri, vol: sum(list, p => p.vol) };
+  });
+  return { ...items[0], name, w: x1 - x0, h: y1 - y0, t: Math.max(...items.map(o => o.t)), parts, tiles: items.map(o => ({ x: o.x - cx, y: o.y - cy, w: o.w, h: o.h })) };
+}
+
+// Layers of a pile of objects: for every color its grams, its minutes and what it draws there.
+const known = new WeakMap();
+function stack(objs) {
+  const key = objs.length > 1 ? objs : objs[0].parts, out = known.get(key) || []; if (out.length) return out; known.set(key, out);
+  for (const o of objs) for (const p of o.parts) for (let n = p.lo, g = p.vol * DENSITY * FILL[o.kind]((p.hi - p.lo) * L) / Math.max(1, p.hi - p.lo); n < p.hi; n++) {
+    const layer = (out[n] ??= new Map()), c = layer.get(p.slot) || { g: 0, min: 0, what: new Set() }; c.g += g; c.min += g * PACE[o.kind]; c.what.add(p.name); layer.set(p.slot, c);
+  }
+  return out;
+}
+
+// Plays a plate through layer by layer. Every step is one stretch of one color, with what had to be purged before it.
+// nozzle = what is loaded in each nozzle. It is handed on to the next plate only when a person changes the spools.
+function play(piles, { slots, map, printer }, nozzle = {}) {
+  const steps = []; let now = 0, shared = false, last = -1, minutes = START;
+  for (const pile of piles) pile.forEach((layer, n) => {
+    if (layer.size > 1) shared = true;
+    for (const c of [...(layer.has(now) ? [now] : []), ...[...layer.keys()].filter(k => k !== now)]) { // finish with the loaded color first
+      const { g, min, what } = layer.get(c), k = map[c - 1];
+      if (c !== now) {
+        const from = nozzle[k] && nozzle[k] !== c ? nozzle[k] : 0, out = from ? Math.max(0, purge(slots[from - 1].hex, slots[c - 1].hex) - (printer.keep || 0)) * DENSITY : 0;
+        if (now || from) { minutes += from ? CHANGE : SWITCH; last = n; }
+        steps.push({ slot: c, nozzle: k, from, purge: out, grams: 0, z: +(n * L).toFixed(2), what: new Set() }); nozzle[k] = c; now = c;
+      }
+      const s = steps.at(-1); s.grams += g; for (const w of what) s.what.add(w); minutes += min + (k === 2 ? g * (printer.slow || 0) : 0);
+    }
+  });
+  return { steps, shared, last, minutes, used: sum(steps, s => s.grams), purge: sum(steps, s => s.purge), changes: steps.length - 1 };
+}
+
+// Adds up the plates of one layout.
+function tally(plates, ctx) {
+  const nozzle = {}; let tower = false;
+  for (const p of plates) { Object.assign(p, play(p.byObject ? p.items.map(o => stack([o])) : [stack(p.items)], ctx, ctx.ams ? {} : nozzle)); if (p.shared) tower = true; }
+  for (const p of plates) {
+    p.slots = uniq(p.steps.map(s => s.slot)).sort((a, b) => a - b); p.tower = tower && p.slots.length > 1 ? (p.last + 1) * TOWER_G : 0;
+    p.start = ctx.printer.start || 0.4; p.lost = p.purge + p.tower + p.start; p.colors = p.slots.filter(s => ctx.map[s - 1] === 1).length;
+  }
+  return { plates, tower, used: sum(plates, p => p.used), purge: sum(plates, p => p.purge), start: sum(plates, p => p.start), towers: sum(plates, p => p.tower), lost: sum(plates, p => p.lost), minutes: sum(plates, p => p.minutes) };
+}
+
+// One object behind the other, low ones in front. Bambu Studio refuses to print object by object when they stand closer than
+// the print head is wide, unless every one of them is lower than the nozzle is long. Starts a new plate when the bed is full
+// or the AMS runs out of slots.
+function rows(list, reach, map, { clear: [radius, nozzle] = [75, 4], exclude }) {
+  const spools = l => uniq(l.flatMap(o => o.slots)).filter(s => map[s - 1] === 1).length;
+  const lay = l => {
+    const line = [...l].sort((a, b) => a.t - b.t), { x1, y1 } = reach(l), beside = CORNER[0] + line[0].w / 2, y0 = exclude?.length && beside + line[0].w / 2 > x1 ? CORNER[1] : 8;
+    const room = (y1 - y0 - sum(l, o => o.h)) / Math.max(1, l.length - 1), need = l.length < 2 ? 0 : l.some(o => o.t > nozzle) ? radius + 0.5 : 10; if (room < need) return null;
+    const gap = l.length < 2 ? 0 : Math.min(room, radius + 8), at = new Map(); let y = y0 + (room - gap) * (l.length - 1) / 2;
+    for (const o of line) { const a = reach([o]), mid = (a.x0 + a.x1) / 2; at.set(o, { x: exclude?.length && y < CORNER[1] ? Math.max(mid, beside) : mid, y: y + o.h / 2 }); y += o.h + gap; }
+    return l.map(o => ({ ...o, ...at.get(o) }));
+  };
+  const plates = []; for (const o of list) { const all = [...(plates.at(-1) || []), o]; if (all.length > 1 && spools(all) <= 4 && lay(all)) plates.at(-1).push(o); else plates.push([o]); }
+  return plates.map(l => lay(l) || l.map(o => { const a = reach([o]); return { ...o, x: (a.x0 + a.x1) / 2, y: (a.y0 + a.y1) / 2 }; }));
+}
+
+// Too many units to try every order: start with each one in turn and go on with whatever needs the fewest new spools.
+function chains(units, slots) {
+  const from = u => slots[u.parts.at(-1).slot - 1].hex, to = u => slots[u.parts[0].slot - 1].hex;
+  return units.map(u => { const out = [u], left = units.filter(x => x !== u); while (left.length) { const have = new Set(out.slice(-3).flatMap(o => o.slots)), cost = x => x.slots.filter(s => !have.has(s)).length * 1000 + purge(from(out.at(-1)), to(x)); left.sort((a, b) => cost(a) - cost(b)); out.push(left.shift()); } return out; });
+}
+
+// Where each spool goes. spots = what is loaded now: four AMS slots, then the outside spool. '' = not known.
+function place(slots, map, spots) {
+  const at = slots.map(() => -1), taken = new Set(), take = (i, s) => { at[i] = s; taken.add(s); }, need = new Set(slots.map(s => s.id));
+  slots.forEach((s, i) => { if (map[i] === 2) take(i, 4); else { const k = spots.findIndex((c, j) => j < 4 && c === s.id && !taken.has(j)); if (k >= 0) take(i, k); } });
+  slots.forEach((s, i) => { if (at[i] < 0) { const free = [0, 1, 2, 3].filter(j => !taken.has(j)), k = free.find(j => !spots[j]) ?? free.find(j => !need.has(spots[j])) ?? free[0]; if (k !== undefined) take(i, k); } });
+  return slots.map((s, i) => ({ spot: at[i], have: at[i] >= 0 && spots[at[i]] === s.id }));
+}
+
+// tags: [{ design, built }]. goal: 'waste', 'time' or 'plates'. outside = the second nozzle has its own spool.
+// apart = every group on a plate of its own, for slicers that get plain STL files.
+export function makePlan(tags, printer, { ams = true, goal = 'waste', spots = [], outside = true, apart = false } = {}) {
   const slots = []; // distinct filaments, in order of use
   const slot = id => { let i = slots.findIndex(s => s.id === id); if (i < 0) { slots.push(filament(id)); i = slots.length - 1; } return i + 1; };
-  let frames = [], names = [], whole = []; const test = tags.some(t => t.test);
-  const color = (d, c) => (c === 'accent' ? d.accent || d.text : d[c]);
-  const label = (t, what) => `${(t.built.name || 'Tag').slice(0, 24)} ${what}`;
+  const frames = [], names = [], whole = [], test = tags.some(t => t.test);
+  const color = (d, c) => (c === 'accent' ? d.accent || d.text : d[c]), label = (t, what) => `${(t.built.name || 'Tag').slice(0, 24)} ${what}`;
   for (const t of tags) {
     const d = t.design, flush = d.letters === 'inlay' && d.build === 'clip', by = r => t.built.parts.filter(p => p.role === r);
-    const toObj = (kind, parts, name, flip) => { const s = settle(parts, flip); return { kind: test ? 'tests' : kind, name, w: s.w, h: s.h, t: s.t, parts: s.parts.map(p => ({ name: p.id, pos: p.pos, tri: p.tri, vol: p.vol, slot: slot(color(d, test ? 'base' : p.color)) })) }; }; // the fit test needs one color only
+    const toObj = (kind, parts, name, flip) => {
+      const s = settle(parts, flip); kind = test ? 'tests' : kind;
+      const list = s.parts.map(p => { const b = bounds([p]); return { name: p.id, pos: p.pos, tri: p.tri, vol: p.vol, slot: slot(color(d, test ? 'base' : p.color)), lo: Math.round(b[2] / L), hi: Math.round(b[5] / L) }; }); // the fit test needs one color only
+      return { kind, name, w: s.w, h: s.h, t: s.t, parts: list, slots: uniq(list.map(p => p.slot)) };
+    };
     if (by('base').length) frames.push(toObj('frames', by('base'), label(t, 'frame')));
     if (by('backer').length) frames.push(toObj('frames', by('backer'), test ? 'Magnet test' : label(t, 'backer')));
     if (by('face').length) names.push({ ...toObj('names', by('face'), label(t, 'face'), flush), flush });
     if (test) for (const f of ['snug', 'normal', 'loose']) frames.push(toObj('frames', by('face ' + f), 'Face ' + f));
     if (by('tag').length) whole.push({ ...toObj('tags', by('tag'), label(t, 'tag')), pause: t.built.pauseAt, tiers: [t.built.z.floor, t.built.z.plateTop] });
   }
-  const dual = !!printer.dual && ams, map = nozzleMap([...names, ...whole], slots, dual, spool);
-  const byColor = (list, key) => { const m = new Map(); for (const o of list) { const k = key(o); if (!m.has(k)) m.set(k, []); m.get(k).push(o); } return [...m.values()]; };
-  const lab = o => slots[o.parts[0].slot - 1].label;
-  const single = ams && names.length === 1 && !names[0].flush && !whole.length && queue([...names, ...frames.slice(1), frames[0]], bedArea(printer, [1, dual ? 2 : 1]));
-  const layOut = tower => {
-    const plates = [], plan = { plates, slots, printer, ams, dual, map };
-    const push = (list, name, kind) => {
-      const used = [...new Set(list.flatMap(o => o.parts.map(p => p.slot)))], area = bedArea(printer, [...new Set(used.map(s => map[s - 1]))], tower && used.length > 1);
-      pack(list, area).forEach((items, i, all) => plates.push({ name: all.length > 1 ? `${name} ${i + 1}` : name, kind, items }));
-    };
-    if (single && !tower) {
-      const jobs = [[...single].reverse(), single].map(items => { const p = { name: names[0].name.replace(/ face$/, ''), kind: 'job', items }; return Object.assign(p, colorWork(p, plan)); });
-      plates.push(jobs[1].waste < jobs[0].waste ? jobs[1] : jobs[0]); // frame first, unless face first purges less
-      if (!plates[0].shared) { plan.oneByOne = true; return plan; }
-      plates.length = 0;
+  const lab = o => slots[o.parts[0].slot - 1].label, sig = o => o.parts.map(p => p.slot).join();
+  const groups = [ // faces share a plate only when they use the same colors in the same order
+    ...byKey(frames, sig).map(objs => ({ objs, kind: 'frames', name: test ? 'Fit test' : `Frames ${lab(objs[0])}` })),
+    ...byKey(names, o => sig(o) + (o.flush ? 'f' : '')).map(objs => ({ objs, kind: 'names', name: `Names ${lab(objs[0])}`, solo: objs[0].flush })),
+    ...byKey(whole, o => [sig(o), o.pause, o.tiers].join('|')).map(objs => ({ objs, kind: 'tags', name: 'Tags', solo: true })),
+  ];
+  const dual = !!printer.dual && ams, one = tags.length === 1, swaps = groups.some(g => stack([g.objs[0]]).some(l => l.size > 1)); // swaps = two colors in one layer, so a tower is needed whatever the order
+  const reach = (list, map, tower) => bedArea(printer, uniq(list.flatMap(o => o.slots.map(s => map[s - 1]))), tower && uniq(list.flatMap(o => o.slots)).length > 1);
+  const alone = (g, map) => { const all = pack(g.objs, reach(g.objs, map, swaps)); return all.map((items, i) => ({ name: all.length > 1 ? `${g.name} ${i + 1}` : g.name, kind: g.kind, items })); };
+
+  function* layouts(map) { // every sensible way to print this
+    const apiece = groups.map(g => alone(g, map));
+    if (ams || groups.length > 5) yield ['plates', apiece.flat()]; else for (const o of orders(apiece)) yield ['plates', o.flat().map(p => ({ ...p }))]; // by hand the order of the plates matters too
+    if (!ams || test || apart) return;
+    if (!swaps) {
+      const units = [], rest = []; groups.forEach((g, i) => { if (g.solo) rest.push(...apiece[i]); else if (one) units.push(...g.objs); else for (const p of apiece[i]) units.push({ ...(p.items.length > 1 ? merge(p.items, p.name) : p.items[0]), plate: p }); });
+      if (units.length > 1) for (const o of units.length > 5 ? chains(units, slots) : orders(units)) yield ['job', [...rows(o, l => reach(l, map), map, printer).map(items => (items.length > 1 ? { name: one ? names[0].name.replace(/ face$/, '') : items.length === units.length && !rest.length ? `${tags.length} tags` : items.map(q => q.name).join(', '), kind: 'job', byObject: true, items } : items[0].plate || { name: items[0].name, kind: items[0].kind, items })), ...rest].map(p => ({ ...p }))];
     }
-    for (const g of byColor(frames, o => o.parts[0].slot)) push(g, test ? 'Fit test' : `Frames ${lab(g[0])}`, 'frames');
-    // Faces share a plate only when they use the same colors in the same order.
-    for (const g of byColor(names, o => o.parts.map(p => p.slot).join() + (o.flush ? 'f' : ''))) push(g, `Names ${lab(g[0])}`, 'names');
-    for (const g of byColor(whole, o => o.parts.map(p => p.slot).join() + '|' + o.pause + '|' + o.tiers)) push(g, 'Tags', 'tags');
-    for (const p of plates) Object.assign(p, colorWork(p, plan));
-    plan.tower = plates.some(p => p.shared); // needed only where two colors share a layer
-    return plan;
-  };
-  const plan = layOut(false);
-  return plan.tower ? layOut(true) : plan;
+    if (!whole.length && groups.length > 1) { const all = groups.flatMap(g => g.objs), full = pack(all, reach(all, map, true)); yield ['mixed', full.map((items, i) => ({ name: full.length > 1 ? `Plate ${i + 1}` : 'Everything', kind: 'mixed', items }))]; }
+  }
+
+  const told = spots.some(Boolean), all = [];
+  for (let right = 0; right <= (dual && outside ? slots.length : 0); right++) {
+    const map = slots.map((_, i) => (i + 1 === right ? 2 : 1)), where = ams ? place(slots, map, spots) : null, moves = told && ams ? where.filter(w => !w.have).length : 0;
+    for (const [way, plates] of layouts(map)) { const p = { way, map, where, moves, ...tally(plates, { slots, map, printer, ams }) }; p.over = Math.max(0, ...p.plates.map(q => q.colors - 4)); all.push(p); }
+  }
+  // What the printer can do comes first, then the spools as they sit now, then the goal.
+  const best = (g, free) => all.reduce((a, b) => { const v = p => p.over * 1e7 + (free ? 0 : p.moves * 1e5) + GOALS[g](p); return v(b) < v(a) - 1e-9 ? b : a; });
+  const win = best(goal), free = best(goal, true), brief = p => ({ lost: p.lost, minutes: p.minutes, plates: p.plates.length });
+  const plan = { ...win, slots, printer, ams, dual, goal, told, oneByOne: win.plates.every(p => p.byObject), others: Object.fromEntries(Object.keys(GOALS).map(g => [g, brief(best(g))])), move: free.map.join() !== win.map.join() ? { right: free.map.indexOf(2) + 1, saves: win.lost - free.lost } : null };
+  if (!ams) for (const p of plan.plates) if (!p.shared) byHand(p, slots);
+  for (const p of plan.plates) { p.needsAms = !ams && p.shared; p.pauses = [...(p.pauses || []), ...(p.items[0].pause ? [{ z: +(p.items[0].pause + L).toFixed(2), why: 'magnets' }] : [])].sort((a, b) => a.z - b.z); }
+  return plan;
 }
 
-// Parts of one tag in a row from front to back, low parts first and far enough apart for the print head. Null if the bed is too short.
-function queue(objs, area) {
-  const gap = (area.y1 - area.y0 - objs.reduce((a, o) => a + o.h, 0)) / Math.max(1, objs.length - 1); if (objs.length > 1 && gap < 30) return null;
-  let y = area.y0; return objs.map(o => { const q = { ...o, x: (area.x0 + area.x1) / 2, y: y + o.h / 2 }; y += o.h + gap; return q; });
-}
-
-// Two-nozzle printers: one color lives on the right-hand nozzle (the external spool on an X2D) and the
-// rest on the left (AMS), so changing between them pushes nothing out. The largest face color goes right.
-function nozzleMap(objs, slots, dual, spool) {
-  if (!dual) return slots.map(() => 1);
-  let right = slots.findIndex(s => s.id === spool) + 1;
-  if (!right) {
-    const vol = new Map();
-    for (const o of objs) if (new Set(o.parts.map(q => q.slot)).size > 1) { const b = o.parts.reduce((x, y) => (y.vol > x.vol ? y : x)); vol.set(b.slot, (vol.get(b.slot) || 0) + b.vol); }
-    right = [...vol].sort((x, y) => y[1] - x[1])[0]?.[0] || 0;
-  }
-  return slots.map((_, i) => (i + 1 === right ? 2 : 1));
-}
-
-// Share of the solid volume that is really plastic, minutes per gram, minutes to start a plate and minutes per color change.
-// Fitted to Bambu Studio 2.9 slices of these files at 0.2 mm.
-const FILL = { frames: 0.76, names: 0.96, tags: 0.62, tests: 0.95 }, PACE = { frames: 1.69, names: 2.85, tags: 1.9, tests: 2.2 }, START = 6.5, SWAP = 0.8, DENSITY = 1.26e-3;
-
-// Color changes, purge and pauses on one plate, worked out layer by layer from the part heights.
-function colorWork(plate, { slots: all, map, ams }) {
-  const L = MECH.layer, job = plate.kind === 'job'; let cur = null, waste = 0, purges = 0, shared = false; const at = [], inNozzle = {}, used = new Set();
-  for (const group of job ? plate.items.map(o => [o]) : [plate.items]) { // one after the other, or all at once
-    const layers = new Map(); let top = 0;
-    for (const o of group) for (const p of o.parts) {
-      let lo = 1e9, hi = -1e9; for (let i = 2; i < p.pos.length; i += 3) { if (p.pos[i] < lo) lo = p.pos[i]; if (p.pos[i] > hi) hi = p.pos[i]; }
-      for (let n = Math.round(lo / L); n < Math.round(hi / L); n++) { if (!layers.has(n)) layers.set(n, new Set()); layers.get(n).add(p.slot); }
-      top = Math.max(top, Math.round(hi / L)); used.add(p.slot);
-    }
-    for (let n = 0; n < top; n++) {
-      const left = new Set(layers.get(n)); if (left.size > 1) shared = true;
-      const order = [...(left.delete(cur) ? [cur] : []), ...left]; // finish with the loaded color first
-      for (const c of order) {
-        if (c === cur) continue;
-        if (cur) at.push({ z: +(n * L).toFixed(2), slot: c });
-        const k = map[c - 1], was = inNozzle[k];
-        if (was && was !== c) { purges++; waste += purge(all[was - 1].hex, all[c - 1].hex) * DENSITY; }
-        inNozzle[k] = c; cur = c;
-      }
-    }
-  }
-  const slots = [...used];
-  const pauses = plate.items[0].pause ? [{ z: +(plate.items[0].pause + L).toFixed(2), why: 'magnets' }] : [];
-  const byHand = !ams && !shared && !job && at.length > 0;
-  if (byHand) { // no AMS: slice as one filament and pause where the next color starts
-    for (const c of at) pauses.push({ z: +(c.z + L).toFixed(2), why: 'color', color: all[c.slot - 1].label });
-    for (const o of plate.items) o.parts = o.parts.map(p => ({ ...p, slot: slots[0] }));
-    purges = 0; waste = 0;
-  }
-  let grams = 0, minutes = START + at.length * SWAP; for (const o of plate.items) { const g = o.parts.reduce((a, p) => a + p.vol, 0) * DENSITY * FILL[o.kind]; grams += g; minutes += g * PACE[o.kind]; }
-  return { slots, changes: at.length, purges, waste, shared, pauses: pauses.sort((a, b) => a.z - b.z), needsAms: !ams && shared, grams, minutes };
+// No AMS: slice the plate as one filament and pause where the next color starts.
+function byHand(p, slots) {
+  p.pauses = p.steps.slice(1).map(s => ({ z: +(s.z + L).toFixed(2), why: 'color', color: slots[s.slot - 1].label }));
+  p.items = p.items.map(o => ({ ...o, parts: o.parts.map(q => ({ ...q, tint: q.slot, slot: p.slots[0] })) }));
 }

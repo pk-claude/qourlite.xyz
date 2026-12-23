@@ -142,11 +142,11 @@ export function createStage(canvas) {
     const grid = paint(1024, 1024, (x, w) => { x.fillStyle = '#4b555d'; x.fillRect(0, 0, w, w); const n = size[0] / 10; for (let i = 0; i <= n; i++) { x.strokeStyle = i % 5 ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.17)'; x.lineWidth = i % 5 ? 1.5 : 2.5; const q = i / n * w; x.beginPath(); x.moveTo(q, 0); x.lineTo(q, w); x.moveTo(0, q); x.lineTo(w, q); x.stroke(); } });
     const sheet = new T.Mesh(new T.PlaneGeometry(...size), new T.MeshStandardMaterial({ map: grid, roughness: 0.75, metalness: 0.2 })); sheet.position.set(size[0] / 2, size[1] / 2, -0.05); sheet.receiveShadow = true; g.add(sheet);
     for (const o of pl.items) {
-      const plane = new T.Plane(new T.Vector3(0, 0, -1), 0), meshes = o.parts.map(p => { const q = new T.BufferGeometry(); q.setAttribute('position', new T.BufferAttribute(p.pos, 3)); q.setIndex(new T.BufferAttribute(p.tri, 1)); const mat = plastic(view.slots[p.slot - 1].id, [plane]); mat.flatShading = true; mat.side = T.DoubleSide; const m = new T.Mesh(q, mat); m.castShadow = m.receiveShadow = true; m.position.set(o.x, o.y, 0); g.add(m); return m; });
+      const plane = new T.Plane(new T.Vector3(0, 0, -1), 0), meshes = o.parts.map(p => { const q = new T.BufferGeometry(); q.setAttribute('position', new T.BufferAttribute(p.pos, 3)); q.setIndex(new T.BufferAttribute(p.tri, 1)); const mat = plastic(view.slots[(p.tint || p.slot) - 1].id, [plane]); mat.flatShading = true; mat.side = T.DoubleSide; const m = new T.Mesh(q, mat); m.castShadow = m.receiveShadow = true; m.position.set(o.x, o.y, 0); g.add(m); return m; });
       items.push({ ...o, plane, meshes }); box[0] = Math.min(box[0], o.x - o.w / 2); box[1] = Math.min(box[1], o.y - o.h / 2); box[2] = Math.max(box[2], o.x + o.w / 2); box[3] = Math.max(box[3], o.y + o.h / 2);
     }
     const tip = new T.Group(), cone = new T.Mesh(new T.CylinderGeometry(3.4, 0.7, 6, 24).rotateX(Math.PI / 2), metal), lamp = new T.PointLight(0xff8a3c, 260, 0, 1.6); cone.position.z = 3.2; lamp.position.z = 5; tip.add(cone, lamp); g.add(tip);
-    bed = { g, items, tip, box, at: null, one: view.oneByOne, ms: still ? 1 : 5200 }; scene.add(g); tag.visible = mirror.visible = table.g.visible = false; stir();
+    bed = { g, items, tip, box, at: null, one: pl.byObject, ms: still ? 1 : 5200 }; scene.add(g); tag.visible = mirror.visible = table.g.visible = false; stir();
   }
   function closeBed() { if (!bed) return; scene.remove(bed.g); bed.g.traverse(m => { if (m.geometry) { m.geometry.dispose(); if (m.material !== metal) { m.material.map?.dispose(); m.material.dispose(); } } }); bed = null; tag.visible = true; stir(); }
   function drawBed(ts) {

@@ -1,9 +1,9 @@
 import { SIZES, SHAPES, FRAMES, LETTERS, SURFACES, TRIMS, LAYOUTS, FONTS, FILAMENTS, COLLECTIONS, THEMES, STYLE, MOUNTS, MAGNETS, DEFAULT, filament, clean, hold } from '../engine/catalog.js';
 import { createStage } from './stage.js';
 import { createShots } from './view.js';
+import { esc, list, spool, GOALS, score, line, rack, tradeoff, plan as planHtml, ideas, tips, totals } from './print.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const pretty = id => id.replace('x', ' x ') + ' mm';
 const phone = () => innerWidth <= 860, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -21,8 +21,9 @@ const diff = o => Object.fromEntries(LOOK.filter(k => o[k] !== undefined && o[k]
 const fresh = () => ({ people: [{ name: DEFAULT.name, team: DEFAULT.team, num: '' }], look: Object.fromEntries(LOOK.map(k => [k, DEFAULT[k]])) });
 let doc = fresh(), on = 0, tab = 'looks', drawer = '', view = 'front', built = null, shown = null, plan = null;
 const page = { looks: 'orange', shape: 'shape', surface: 'Metal and tech', letters: 'style', icon: 'Crew', color: 'sets', magnets: 'mount' }, big = { looks: true };
-let shop = { printer: '', ams: true, spool: '', who: 'me', petg: false, have: [], mine: false };
-const design = (i = on) => clean({ ...doc.look, ...doc.people[i], ...(doc.people[i].own || {}) });
+let shop = { printer: '', ams: true, outside: true, spots: ['', '', '', '', ''], goal: 'waste', who: 'me', petg: false, have: [], mine: false };
+const keepShop = () => store.set('shop', JSON.stringify(shop));
+const design = (i = on, from = doc) => clean({ ...from.look, ...from.people[i], ...(from.people[i].own || {}) });
 const styleOf = () => doc.people[on].own || doc.look; // where a change of look is stored
 
 const pack = d => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ p: d.people.map(p => [p.name, p.team, p.num, ...(p.own ? [diff(p.own)] : [])]), l: diff(d.look) })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -39,7 +40,8 @@ const store = { get(k) { try { return localStorage.getItem('crewtag.' + k); } ca
 let printers = [], icons = [], find = '';
 const STL = { id: 'stl', label: 'Another brand (STL files)', bed: [220, 220], dual: false };
 const printer = () => printers.find(p => p.id === shop.printer) || (shop.printer === 'stl' ? STL : null);
-const opts = P => (P === STL ? { ams: true } : { ams: shop.ams, spool: shop.spool });
+const usual = () => printer() || printers.find(p => p.id === 'p1s'); // the score needs a printer before one is chosen
+const opts = P => (P === STL ? { apart: true } : { ams: shop.ams, goal: shop.goal, outside: shop.outside, spots: shop.spots.map((s, i) => (i < 4 || P.dual && shop.outside ? s : '')) });
 
 // ---------- live preview ----------
 const stage = createStage($('#view'));
@@ -55,16 +57,9 @@ async function preview() {
   if (busy) { dirty = true; return; }
   busy = true;
   try {
-    do { dirty = false; const d = design(), b = await ask('build', { d }); if (!dirty) { stage.show(b, d, shown ? move(shown, d) : 'none'); built = b; shown = d; report(); weigh(d); if (tab === 'color' && !drawer) sync(); } } while (dirty);
+    do { dirty = false; const d = design(), b = await ask('build', { d }); if (!dirty) { stage.show(b, d, shown ? move(shown, d) : 'none'); built = b; shown = d; report(); replan(); if (tab === 'color' && !drawer) sync(); } } while (dirty);
   } catch (e) { console.error(e); toast('That design could not be built. Try another shape or font.'); }
   busy = false;
-}
-async function weigh(d) { // plastic and wasted color of the tag on screen
-  try {
-    const P = printer() || printers.find(p => p.id === 'p1s'), r = await ask('job', { tags: [d], printer: P, opts: opts(P), want: 'plan', quick: true }); if (!r || d !== shown) return;
-    const g = r.plates.reduce((a, p) => a + p.grams, 0), w = r.plates.reduce((a, p) => a + p.waste, 0);
-    $('#cost').innerHTML = `<b>${Math.round(g)} g</b> plastic, <b>${w < 0.05 ? 'no' : w.toFixed(1) + ' g'}</b> color waste`;
-  } catch (e) { console.error(e); }
 }
 const light = id => { const h = filament(id).hex; return [1, 3, 5].reduce((a, i, k) => a + parseInt(h.slice(i, i + 2), 16) * [0.3, 0.59, 0.11][k], 0); };
 const two = d => d.letters === 'outline' || d.letters === 'block';
@@ -102,7 +97,7 @@ function change(fn, key = '') { // key groups quick edits of one field into a si
   fn(); after();
 }
 function after() {
-  on = Math.min(on, doc.people.length - 1); plan = null; const s = styleOf(); s.theme = THEMES.find(t => STYLE.every(k => t[k] === s[k]))?.id || '';
+  on = Math.min(on, doc.people.length - 1); old(true); const s = styleOf(); s.theme = THEMES.find(t => STYLE.every(k => t[k] === s[k]))?.id || '';
   history.replaceState(null, '', '#d=' + pack(doc)); store.set('last', pack(doc)); sync(); preview();
 }
 function travel(from, to) { if (!from.length) return; to.push(JSON.stringify({ doc, on })); ({ doc, on } = JSON.parse(from.pop())); lastKey = ''; after(); if (drawer) openDrawer(drawer); }
@@ -125,14 +120,21 @@ let pumping = false;
 async function pump() {
   if (pumping) return; pumping = true;
   for (;;) {
-    const el = $$('canvas[data-shot]').find(c => c.near && c.want !== c.done); if (!el) break;
+    const all = $$('canvas[data-shot]').filter(c => c.near), el = all.find(c => c.want !== c.done);
+    if (!el) { if (await weigh(all)) continue; break; }
     const want = el.want, [kind, val] = el.dataset.shot.split(':'), d = JSON.parse(want);
     try { const b = await sketch('build', { d }); while (stage.busy()) await wait(60); if (!el.isConnected || el.want !== want) continue; shots.shot(b, d, el, kind === 'size' ? { close: 90 / b.size.w } : CLOSE[kind]); el.classList.add('on'); } catch (e) { console.error(kind, val, e); }
     el.done = want; await wait(0);
   }
   pumping = false;
 }
-function freshen() { for (const c of $$('canvas[data-shot]')) { c.want = JSON.stringify(variant(...c.dataset.shot.split(':'))); if (!c.watched) { c.watched = true; eye.observe(c); } } pump(); }
+async function weigh(all) { // once the pictures are done: what would each choice purge?
+  if (shop.goal !== 'waste') return false; const P = usual(), o = opts(P), rule = JSON.stringify([P.id, o]), el = all.find(c => c.weighed !== c.want + rule && c.parentElement.querySelector('[data-shed]')); if (!el) return false;
+  const key = el.want + rule; el.weighed = key; const d = JSON.parse(el.want);
+  try { const { lost, moves } = await sketch('cost', { d, printer: P, opts: o }), t = el.parentElement?.querySelector('[data-shed]'); if (t) t.textContent = `${lost.toFixed(1)} g purged${moves ? `, load ${moves} spool${moves > 1 ? 's' : ''}` : ''}`; } catch (e) { console.error(e); }
+  return true;
+}
+function freshen() { document.body.classList.toggle('easy', shop.goal !== 'waste'); for (const c of $$('canvas[data-shot]')) { c.want = JSON.stringify(variant(...c.dataset.shot.split(':'))); if (!c.watched) { c.watched = true; eye.observe(c); } } pump(); }
 
 // A picture under the pointer comes alive and follows it.
 let held = null;
@@ -161,11 +163,11 @@ const RAIL = [
 ].map(([id, label, path]) => [id, label, `<svg viewBox="0 0 24 24" aria-hidden="true">${path.replace(/(\d)00(?=\D)/g, '$1')}</svg>`]);
 const press = (key, val, now, inner, cls = 'card') => `<button type="button" class="${cls}" data-set="${key}" data-val="${esc(val)}" aria-pressed="${String(now) === String(val)}">${inner}</button>`;
 const seg = (key, now, list, cls = '') => `<div class="seg ${cls}" role="group">${list.map(([v, l]) => press(key, v, now, l, '')).join('')}</div>`;
-const shot = (kind, o, now, note = '') => press(kind, o.id, now, `<canvas data-shot="${kind}:${o.id}" width="480" height="236"></canvas><span>${esc(o.label)}${note ? `<small>${esc(note)}</small>` : ''}</span>`);
+const shed = '<small class="shed" data-shed>&nbsp;</small>'; // filled in with what this choice would purge
+const shot = (kind, o, now, note = '', cost = false) => press(kind, o.id, now, `<canvas data-shot="${kind}:${o.id}" width="480" height="236"></canvas><span>${esc(o.label)}${note ? `<small>${esc(note)}</small>` : ''}${cost ? shed : ''}</span>`);
 const strip = (inner, cls = '') => `<div class="cards ${cls}">${inner}<i class="reticle" aria-hidden="true"></i></div>`;
 const words = (key, val, now, title, note) => press(key, val, now, `<span>${title}<small>${note}</small></span>`, 'card text');
 const iconSvg = i => `<svg viewBox="-520 -520 1040 1040" aria-hidden="true"><path fill-rule="evenodd" d="${i.p.map(c => 'M' + c.map(([x, y]) => x + ' ' + -y).join('L') + 'Z').join('')}"/></svg>`;
-const spool = (f, attr, isOn) => `<button type="button" class="sw ${f.kind}" style="--c:${f.hex}" ${attr} aria-pressed="${isOn}" aria-label="${esc(f.label)}, ${f.line}" title="${esc(f.label)}, ${f.line}"></button>`;
 const pullBar = h => `<span class="pull"><i aria-hidden="true">${[1, 2, 3, 4].map(n => `<b class="${n <= h.level ? 'on' : ''}"></b>`).join('')}</i>${h.text}</span>`;
 const needs = t => [...new Set([t.base, t.plate, t.text, ...(two(t) || t.ink ? [t.edge] : []), ...(t.accent ? [t.accent] : [])])];
 const SETS = THEMES.filter((t, i) => THEMES.findIndex(u => COLORS.every(k => u[k] === t[k])) === i);
@@ -174,15 +176,15 @@ const DECKS = {
   looks: d => {
     const mine = shop.mine && shop.have.length, all = THEMES.filter(t => (mine ? needs(t).every(c => shop.have.includes(c)) : t.group === page.looks));
     return { title: 'Looks', tabs: mine ? [] : COLLECTIONS.map(c => [c.id, c.label]), side: `<button type="button" class="plain" data-act="mine" aria-pressed="${!!mine}">Only my colors</button><button type="button" class="plain" data-act="surprise">Surprise me</button>`,
-      body: all.length ? strip(all.map(t => `<button type="button" class="card" data-act="theme" data-id="${t.id}" aria-pressed="${d.theme === t.id}"><canvas data-shot="theme:${t.id}" width="480" height="236"></canvas><span>${esc(t.label)}</span></button>`).join('')) : `<div class="cards"><p class="empty">No look uses only the ${shop.have.length} color${shop.have.length > 1 ? 's' : ''} you ticked.<br><button type="button" class="link" data-act="spools">Change my colors</button></p></div>` };
+      body: all.length ? strip(all.map(t => `<button type="button" class="card" data-act="theme" data-id="${t.id}" aria-pressed="${d.theme === t.id}"><canvas data-shot="theme:${t.id}" width="480" height="236"></canvas><span>${esc(t.label)}${shed}</span></button>`).join('')) : `<div class="cards"><p class="empty">No look uses only the ${shop.have.length} color${shop.have.length > 1 ? 's' : ''} you ticked.<br><button type="button" class="link" data-act="spools">Change my colors</button></p></div>` };
   },
   shape: d => ({ title: 'Shape', tabs: [['shape', 'Outline'], ['size', 'Size'], ['frame', 'Frame'], ['layout', 'Layout'], ['build', 'Build']],
     body: page.shape === 'build' ? strip(words('build', 'clip', d.build, 'Clip-in face', 'Frame and name print separately and snap together. Names can be swapped later.') + words('build', 'solid', d.build, 'One piece', 'Nothing to put together. The printer pauses so you can drop the magnets in.'))
       : page.shape === 'size' ? strip(Object.values(SIZES).map(s => shot('size', s, d.size, d.shape === 'contour' ? 'Follows the name' : `${s.w} x ${s.h} mm`)).join('')) : page.shape === 'frame' ? strip(FRAMES.map(f => shot('frame', f, d.frame, f.note)).join('')) : strip((page.shape === 'layout' ? LAYOUTS : SHAPES).map(s => shot(page.shape, s, d[page.shape])).join('')) }),
   surface: d => ({ title: 'Surface', tabs: [...new Set(SURFACES.map(s => s.group))].map(g => [g, g]).concat([['trim', 'Edge detail']]), side: page.surface === 'trim' || d.surface === 'none' ? '' : seg('ink', d.ink, [[false, 'Molded in'], [true, 'Second color']]),
-    body: strip(page.surface === 'trim' ? TRIMS.map(t => shot('trim', t, d.trim)).join('') : SURFACES.filter(s => s.group === page.surface || s.id === 'none').map(s => shot('surface', s, d.surface)).join('')) }),
+    body: strip(page.surface === 'trim' ? TRIMS.map(t => shot('trim', t, d.trim)).join('') : SURFACES.filter(s => s.group === page.surface || s.id === 'none').map(s => shot('surface', s, d.surface, '', d.ink)).join('')) }),
   letters: d => ({ title: 'Lettering', tabs: [['style', 'Style'], ...[...new Set(FONTS.map(f => f.group))].map(g => [g, g])], side: `<label class="check"><input type="checkbox" data-check="upper" ${d.upper ? 'checked' : ''}><span>Capital letters</span></label>`,
-    body: strip(page.letters === 'style' ? LETTERS.map(l => shot('letters', l, d.letters, l.note)).join('') : FONTS.filter(f => f.group === page.letters).map(f => shot('font', f, d.font)).join('')) }),
+    body: strip(page.letters === 'style' ? LETTERS.map(l => shot('letters', l, d.letters, l.note, true)).join('') : FONTS.filter(f => f.group === page.letters).map(f => shot('font', f, d.font)).join('')) }),
   icon: d => {
     const q = find.trim().toLowerCase(), list = q ? icons.filter(i => (i.label + ' ' + i.group).toLowerCase().includes(q)) : icons.filter(i => i.group === page.icon), num = /^apron/.test(d.icon) && d.iconPos !== 'none';
     return { title: 'Icon', tabs: q ? [] : [...new Set(icons.map(i => i.group))].map(g => [g, g.split(' and ')[0]]).concat([['iconPos', 'Position']]), side: `${num ? `<input class="in find" data-in="num" maxlength="5" inputmode="numeric" placeholder="${phone() ? 'Number' : 'Number on apron'}" aria-label="Number on the apron, such as a store or bay" value="${esc(doc.people[on].num)}">` : ''}<input class="in find" id="find" type="search" placeholder="${phone() ? 'Search' : `Search ${icons.length} icons`}" aria-label="Search icons" value="${esc(find)}">`,
@@ -192,7 +194,7 @@ const DECKS = {
     const has = k => !built || built.parts.some(p => p.color === k), names = { base: 'Frame', plate: 'Face', edge: 'Outline', text: 'Letters', accent: 'Icon' }, k = page.color, showIcon = d.iconPos !== 'none' && d.icon;
     const tabs = [['sets', 'Color sets'], ...COLORS.filter(c => (c === 'edge' ? has('edge') : c === 'accent' ? showIcon : true)).map(c => [c, names[c]]), ['have', 'My filament']];
     if (!tabs.some(t => t[0] === k)) page.color = 'sets';
-    const body = page.color === 'sets' ? strip(SETS.map(t => press('sets', t.id, COLORS.every(c => t[c] === d[c]) ? t.id : '', `<canvas data-shot="sets:${t.id}" width="480" height="236"></canvas><span>${needs(t).map(c => filament(c).label).join(', ')}</span>`)).join(''))
+    const body = page.color === 'sets' ? strip(SETS.map(t => press('sets', t.id, COLORS.every(c => t[c] === d[c]) ? t.id : '', `<canvas data-shot="sets:${t.id}" width="480" height="236"></canvas><span>${needs(t).map(c => filament(c).label).join(', ')}${shed}</span>`)).join(''))
       : page.color === 'have' ? `<div class="cards paint"><p class="now">${shop.have.length ? `<b>${shop.have.length} color${shop.have.length > 1 ? 's' : ''}</b> on your shelf. Looks can be limited to these.` : 'Tick the spools you own, then press <b>Only my colors</b> under Looks.'}</p><div class="spools">${FILAMENTS.map(f => spool(f, `data-have="${f.id}"`, shop.have.includes(f.id))).join('')}</div></div>`
         : `<div class="cards paint"><p class="now">${names[k]}: <b>${k === 'accent' && !d.accent ? 'same as the letters' : `${filament(d[k]).label}</b>, ${filament(d[k]).line}<b>`}</b>${k === 'accent' && d.accent ? '<button type="button" class="link" data-set="accent" data-val="">Same as the letters, less waste</button>' : ''}</p><div class="spools">${FILAMENTS.map(f => spool(f, `data-set="${k}" data-val="${f.id}"`, d[k] === f.id)).join('')}</div></div>`;
     return { title: 'Color', tabs, body };
@@ -245,8 +247,8 @@ function sync() {
 }
 function frame() { // how much of the room the deck and the drawer cover
   const H = $('.room').clientHeight, deck = drawer === 'print' ? 0 : phone() ? Math.round(H * 0.56) : big[tab] ? Math.min(Math.round(H * 0.64), $('.head').offsetHeight + $('.cards').offsetHeight + 26) : 252, side = drawer && !phone() ? 470 : 0;
-  document.documentElement.style.setProperty('--deck', deck + 'px'); for (const id of ['#deck', '#foot', '#notes']) $(id).style.right = id === '#notes' ? side + 16 + 'px' : side + 'px';
-  stage.inset(phone() ? 4 : 14, deck + (phone() ? 40 : 46), side);
+  document.documentElement.style.setProperty('--deck', deck + 'px'); for (const id of ['#deck', '#foot']) $(id).style.right = side + 'px'; for (const id of ['#score', '#notes']) $(id).style.right = phone() ? '' : side + 22 + 'px';
+  const free = $('.room').clientWidth - side; $('.room').classList.toggle('tight', !phone() && free < 900); $('.room').classList.toggle('slim', !phone() && free < 660); stage.inset(phone() ? 50 : 14, deck + (phone() ? 40 : side ? 96 : 46), side);
 }
 const lit = v => $('.room').classList.toggle('lit', !['front', 'back'].includes(v)); // dark parts laid flat need a lighter room behind them
 function look(v) { view = v; lit(v); if (v === 'bed') showBed(); else stage.go(v); $$('#views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v)); }
@@ -257,9 +259,9 @@ function open(id) {
 }
 
 // ---------- drawer: crew list and printing ----------
-function openDrawer(id) { const top = drawer === id ? $('.page')?.scrollTop : 0; drawer = id; $('#drawer').hidden = false; drawDrawer(); $('.page').scrollTop = top || 0; const extra = $('#views [data-view="bed"]'); if (id === 'print' && !extra) $('#views').insertAdjacentHTML('beforeend', '<button type="button" data-view="bed" aria-pressed="false">Printing</button>'); sync(); if (id === 'print') { if (plan && view !== 'bed') look('bed'); } }
-function closeDrawer(quiet) { const was = drawer; drawer = ''; $('#drawer').hidden = true; $('#views [data-view="bed"]')?.remove(); if (was === 'print') look(tab === 'magnets' ? 'apart' : 'front'); if (!quiet) sync(); }
-const drawDrawer = () => { const el = $('#drawer'), a = document.activeElement, back = el.contains(a) && (a.id ? '#' + a.id : a.dataset.shop ? `[data-shop="${a.dataset.shop}"][data-val="${a.dataset.val}"]` : a.dataset.i && a.dataset.in ? `[data-in="${a.dataset.in}"][data-i="${a.dataset.i}"]` : null), typed = $('#paste')?.value, top = $('.page')?.scrollTop; const [body, foot] = drawer === 'crew' ? crewPage() : printPage(); el.innerHTML = `<button type="button" class="tool close" data-act="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="page">${body}</div><footer class="next">${foot}</footer>`; if (typed && $('#paste')) $('#paste').value = typed; if (top) $('.page').scrollTop = top; if (back) el.querySelector(back)?.focus({ preventScroll: true }); if (drawer === 'print' && shop.who === 'me' && printer() && !plan) layPlates(); };
+function openDrawer(id) { const top = drawer === id ? $('.page')?.scrollTop : 0; drawer = id; $('#drawer').hidden = false; drawDrawer(); $('.page').scrollTop = top || 0; const extra = $('#views [data-view="bed"]'); if (id === 'print' && !extra) $('#views').insertAdjacentHTML('beforeend', '<button type="button" data-view="bed" aria-pressed="false">Printing</button>'); sync(); if (id === 'print') { look('bed'); if (!plan || !plan.plates[0].items[0].parts) replan(); else if (!found) advise(planRun); } }
+function closeDrawer(quiet) { const was = drawer; drawer = ''; $('#drawer').hidden = true; spot = null; $('#views [data-view="bed"]')?.remove(); if (was === 'print') look(tab === 'magnets' ? 'apart' : 'front'); if (!quiet) sync(); }
+const drawDrawer = () => { const el = $('#drawer'), a = document.activeElement, back = el.contains(a) && (a.id ? '#' + a.id : a.dataset.shop ? `[data-shop="${a.dataset.shop}"][data-val="${a.dataset.val}"]` : a.dataset.i && a.dataset.in ? `[data-in="${a.dataset.in}"][data-i="${a.dataset.i}"]` : null), typed = $('#paste')?.value, top = $('.page')?.scrollTop; const [body, foot] = drawer === 'crew' ? crewPage() : printPage(); el.innerHTML = `<button type="button" class="tool close" data-act="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="page">${body}</div><footer class="next">${foot}</footer>`; if (typed && $('#paste')) $('#paste').value = typed; if (top) $('.page').scrollTop = top; if (back) el.querySelector(back)?.focus({ preventScroll: true }); };
 
 function crewPage() {
   const n = doc.people.length;
@@ -269,36 +271,26 @@ function crewPage() {
   <div class="acts"><button type="button" class="plain" data-act="add">Add a person</button><button type="button" class="plain" data-act="teamall">Same second line for all</button></div>` : ''}<p class="hint" style="margin-top:22px">Names stay in this browser and in the links you copy. Nothing is sent to a server.</p>`, n > 1 ? `<button type="button" class="main" data-tab="print">Print ${n} tags</button>` : ''];
 }
 
-const plateSvg = (p, slots, bed) => `<svg viewBox="0 0 ${bed[0]} ${bed[1]}" aria-hidden="true">${p.items.map(i => { const c = i.slots.map(s => slots[s - 1].hex), y = bed[1] - i.y - i.h / 2; return `<rect x="${i.x - i.w / 2}" y="${y}" width="${i.w}" height="${i.h}" rx="5" fill="${c[0]}" stroke="#7d8890" stroke-width="1.5"/>${c.length > 1 ? `<rect x="${i.x - i.w * 0.36}" y="${y + i.h * 0.36}" width="${i.w * 0.72}" height="${i.h * 0.28}" rx="3" fill="${c.at(-1)}"/>` : ''}`; }).join('')}</svg>`;
-const mins = m => (m < 60 ? `${Math.max(5, Math.round(m / 5) * 5)} min` : `${Math.floor(m / 60)} h ${Math.round(m % 60 / 5) * 5} min`);
-const list = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1));
-const shopSeg = (key, now, l) => `<div class="seg fill" role="group">${l.map(([v, t]) => `<button type="button" data-shop="${key}" data-val="${v}" aria-pressed="${String(now) === String(v || false) || now === v}">${t}</button>`).join('')}</div>`;
+const shopSeg = (key, now, l) => `<div class="seg fill" role="group">${l.map(([v, t]) => `<button type="button" data-shop="${key}" data-val="${v}" aria-pressed="${String(now) === String(v)}">${t}</button>`).join('')}</div>`;
+const block = (h, inner, id = '') => `<div class="block"${id ? ` id="${id}"` : ''}>${h ? `<h3>${h}</h3>` : ''}${inner}</div>`;
 
 function printPage() {
-  const d = design(), P = printer(), n = doc.people.length, dual = P?.dual, stop = built?.checks.some(c => c.level === 'stop');
-  let out = `<h2>${n > 1 ? `Print ${n} tags` : 'Print it'}</h2><p class="lede">You get one file with everything laid out and colored.</p><div class="block">${shopSeg('who', shop.who, [['me', 'I have a printer'], ['other', 'Someone prints it for me']])}</div>`;
+  const d = design(), P = printer(), n = doc.people.length, stop = built?.checks.some(c => c.level === 'stop'), mine = plan?.P === P;
+  let out = `<h2>${n > 1 ? `Print ${n} tags` : 'Print it'}</h2><p class="lede">You get one file with everything laid out, colored and in the order that wastes least.</p>${block('', shopSeg('who', shop.who, [['me', 'I have a printer'], ['other', 'Someone prints it for me']]))}`;
   if (shop.who === 'other') return [out + '<div class="block"><h3>Send them this link</h3><p>It opens this exact design on their screen, ready to download. They can paste links from several people into one print.</p></div><p class="hint" style="margin-top:12px">Names travel inside the link itself. Nothing is stored on a server.</p>', `<button type="button" class="main" data-act="link">${navigator.share && phone() ? 'Send link' : 'Copy link'}</button>`];
   if (phone()) out += '<p class="care"><strong>On a phone?</strong> The Bambu Handy app cannot open this file. Send yourself the link, then download and print from a computer. <button type="button" class="link" data-act="link">Send link</button></p>';
-  out += `<label class="field"><span>Which printer?</span><select class="in" id="printer"><option value="">Choose a printer</option>${[...printers, STL].map(p => `<option value="${p.id}" ${p.id === shop.printer ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></label>`;
+  out += `<label class="field"><span>Your printer</span><select class="in" id="printer"><option value="">Choose a printer</option>${[...printers, STL].map(p => `<option value="${p.id}" ${p.id === shop.printer ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></label>`;
   if (!P) return [out + '<p class="hint" style="margin-top:12px">Not sure? The model name is on the front or the back of the printer, and in Bambu Studio at the top left.</p>' + credits(), '<button type="button" class="main" data-act="download">Choose a printer first</button>'];
-  if (P !== STL) out += `<div class="block"><h3>How do you change colors?</h3>${shopSeg('ams', shop.ams, [['1', 'AMS does it'], ['', 'By hand, one spool']]).replace(/aria-pressed="\w+"(?=>AMS)/, `aria-pressed="${shop.ams}"`).replace(/aria-pressed="\w+"(?=>By)/, `aria-pressed="${!shop.ams}"`)}
-    ${dual && shop.ams ? `<label class="field"><span>Color on the right nozzle <small>${P.id === 'x2d' ? 'the outside spool' : 'so changes waste nothing'}</small></span><select class="in" id="spool"><option value="">Choose for me</option>${FILAMENTS.map(f => `<option value="${f.id}" ${shop.spool === f.id ? 'selected' : ''}>${f.label}, ${f.line}</option>`).join('')}</select></label>` : ''}</div>
-    <div class="block"><h3>Which plastic?</h3>${shopSeg('petg', shop.petg, [['', 'PLA'], ['1', 'PETG']]).replace(/aria-pressed="\w+"(?=>PLA)/, `aria-pressed="${!shop.petg}"`).replace(/aria-pressed="\w+"(?=>PETG)/, `aria-pressed="${shop.petg}"`)}<p class="hint" style="margin-top:8px">${shop.petg ? 'The file is set up for Bambu PETG HF. Pick your real colors in Bambu Studio, because PETG comes in fewer of them.' : 'PLA is the easy choice, but it softens at about 130 °F. Pick PETG if the tag will sit in a hot car.'}</p></div>`;
-  return [out + '<div class="block" id="plan">' + planBlock(P) + '</div>' + howTo(d, P) + credits(), `<button type="button" class="main" data-act="download" ${stop || !plan ? 'disabled' : ''}>${P === STL ? 'Download STL files' : `Download print file${n > 1 ? ` for ${n} tags` : ''}`}</button>`];
-}
-function planBlock(P) {
-  if (!plan) return '<p class="wait">Laying out the plates</p>';
-  const sum = k => plan.plates.reduce((a, p) => a + p[k], 0), g = sum('grams'), w = sum('waste'), t = sum('minutes'), bad = plan.checks.map((c, i) => [c[0], i]).filter(c => c[0]);
-  const where = s => (plan.dual && plan.slots.length > 1 ? (plan.map[s - 1] === 2 ? ' (right nozzle)' : ' (left nozzle)') : ''), hand = plan.plates.some(p => p.needsAms) && P !== STL;
-  return `${bad.length && doc.people.length > 1 ? `<p class="care" style="margin-bottom:14px"><strong>${bad.length} tag${bad.length > 1 ? 's need' : ' needs'} a look before printing.</strong> ${bad.slice(0, 4).map(([, i]) => `<button type="button" class="link" data-act="visit" data-i="${i}">${esc(doc.people[i].name || 'Blank tag')}</button>`).join(', ')}</p>` : ''}
-  ${hand ? '<p class="care" style="margin-bottom:14px"><strong>This design needs an AMS.</strong> To change colors by hand, pick Clean or Chiseled letters and keep the icon the same color as the letters.</p>' : ''}
-  <h3>${plan.oneByOne ? 'One job' : plan.plates.length === 1 ? 'One plate' : plan.plates.length + ' plates'}</h3><div class="plates">${plan.plates.map((p, i) => `<div class="plate">${plateSvg(p, plan.slots, P.bed)}<div><h4>${plan.plates.length > 1 ? i + 1 + '. ' : ''}${esc(p.name)}</h4>${plan.oneByOne && p.items.length > 1 ? `<p>${['', '', 'The face, then the frame', 'The face, the backer, then the frame'][p.items.length]}, one after the other.</p>` : ''}<p><span class="dots">${p.slots.map(s => `<i style="--c:${plan.slots[s - 1].hex}"></i>`).join('')}</span>${list(p.slots.map(s => esc(plan.slots[s - 1].label) + where(s)))}</p><p>${p.pauses.length ? 'Pauses for you: ' + list(p.pauses.map(q => (q.why === 'magnets' ? 'press in the magnets' : 'load ' + esc(q.color)))).replace(/ and (?!.* and )/, ', then ') + '.' : p.changes ? (p.changes === 1 ? 'One color change.' : p.changes + ' color changes.') : 'No color changes.'}</p></div></div>`).join('')}</div>
-  <div class="totals"><div><b>${Math.round(g)} g</b><span>plastic, about $${(g * 0.02).toFixed(2)}</span></div><div><b>${mins(t)}</b><span>printing time</span></div><div><b>${w < 0.05 ? 'None' : w.toFixed(1) + ' g'}</b><span>color waste</span></div></div>
-  <p class="hint" style="margin-top:9px">Estimates at $20 a kilo, warm-up included. Bambu Studio shows exact numbers after slicing.</p>`;
+  if (P !== STL) out += block('Your spools', shopSeg('ams', shop.ams, [[true, 'AMS changes colors'], [false, 'By hand, one spool']]) + (shop.ams ? rack(P, shop, mine ? plan : null, spot) : '<p class="hint">The printer pauses and tells you which color to load. The plates come in the order that needs the fewest changes.</p>'))
+    + block('What matters most?', shopSeg('goal', shop.goal, GOALS) + `<p class="hint">${mine ? tradeoff(plan) : '&nbsp;'}</p>`);
+  out += block('The plan', mine ? planHtml(plan, P, doc.people.map(p => p.name), P === STL) : '<p class="wait">Laying out the plates</p>', 'plan');
+  if (mine && P !== STL && shop.ams && shop.goal === 'waste') out += block('', tips(found, plan, shop, n), 'tips');
+  if (P !== STL) out += block('Which plastic?', shopSeg('petg', shop.petg, [[false, 'PLA'], [true, 'PETG']]) + `<p class="hint">${shop.petg ? 'The file is set up for Bambu PETG HF. Pick your real colors in Bambu Studio, because PETG comes in fewer of them.' : 'PLA is the easy choice, but it softens at about 130 °F. Pick PETG if the tag will sit in a hot car.'}</p>`);
+  return [out + howTo(d, P) + credits(), `${mine ? line(plan) : ''}<button type="button" class="main" data-act="download" ${stop || !mine ? 'disabled' : ''}>${P === STL ? 'Download STL files' : `Download print file${n > 1 ? ` for ${n} tags` : ''}`}</button>`];
 }
 function howTo(d, P) {
-  const bambu = P !== STL, clip = d.build === 'clip', mag = d.mount === 'magnets', many = plan?.plates.length > 1, show = (v, t) => `<button type="button" class="link" data-act="pose" data-v="${v}">${t}</button>`, li = (h, t) => `<li><div><strong>${h}</strong>${t}</div></li>`;
-  const file = bambu ? li('Open the file', 'Double-click it. Bambu Studio opens with everything laid out. It is free from bambulab.com.') + li('Check the colors', 'Press the sync button beside Filament so the list matches the spools in your printer.') + li('Slice and print', (many ? 'Press Slice all, then print one plate at a time.' : 'Press Slice plate, then Print plate.') + ' No supports, no brim.' + (!shop.ams ? ' When the printer pauses, load the color shown above and press resume.' : '') + (!clip && mag ? ' When it pauses for the magnets, press them in flat, then resume.' : ''))
+  const bambu = P !== STL, clip = d.build === 'clip', mag = d.mount === 'magnets', many = plan?.plates.length > 1, seat = shop.ams && plan?.where && !plan.over && plan.where.every(w => w.spot >= 0) ? list(plan.where.map((w, i) => `${esc(plan.slots[i].label)} ${w.spot === 4 ? 'on the outside spool' : 'in A' + (w.spot + 1)}`)) : '', show = (v, t) => `<button type="button" class="link" data-act="pose" data-v="${v}">${t}</button>`, li = (h, t) => `<li><div><strong>${h}</strong>${t}</div></li>`;
+  const file = bambu ? li('Open the file', 'Double-click it. Bambu Studio opens with everything laid out. It is free from bambulab.com.') + (!shop.ams ? li('Load the first color', 'Each plate above starts with the first color in its list. Bambu Studio shows the plate in that one color, and that is fine.') : li('Check the colors', `Press the sync button beside Filament.${seat ? ` When you print, match them up like this: ${seat}.` : ' The list should match the spools in your printer.'}`)) + li('Slice and print', (many ? 'Press Slice all, then print one plate at a time.' : 'Press Slice plate, then Print plate.') + ' No supports, no brim.' + (!shop.ams ? ' When the printer pauses, load the color shown above and press resume.' : '') + (!clip && mag ? ' When it pauses for the magnets, press them in flat, then resume.' : ''))
     : li('Unzip the folder', 'Each plate has its own folder, and each color is its own STL file.') + li('Load the parts of one tag together', 'Your slicer will ask if they belong to one object. Say yes, then give each part its color.') + li('Print at 0.2 mm layers', 'PLA or PETG, two walls, no supports, no brim.');
   const rear = mag && d.backer ? li('Add the backer', `Hold the backer against the back of the tag and drop its magnets in. If one jumps out, turn it over. That is how you get the poles right every time. ${show('step4', 'Show me')}`) : d.mount === 'bar' ? li('Stick on the magnet bar', 'Line it up with the outline on the back.') : d.mount === 'flat' ? li('Stick on the pin or tape', 'Line it up with the outline on the back.') : '';
   const build = clip ? (mag ? li('Drop the magnets into the frame', `Any way up. Press until they sit flat. ${show('step1', 'Show me')}`) : '') + li('Tuck one end of the face under the lip', show('step2', 'Show me')) + li('Press the other end until it clicks', `The face traps the magnets, so the tag needs no glue. ${show('step3', 'Show me')}`) + rear + li('New name later?', 'Push a pen through the hole marked PUSH and the face pops out. Print only a new face.') : rear;
@@ -307,12 +299,37 @@ function howTo(d, P) {
 }
 const credits = () => '<p class="credits">Fan-made and not affiliated with any store or brand. Names stay in your browser. Icons from game-icons.net (CC BY 3.0) and drawn for CrewTag. <a href="credits.txt">Credits and licenses</a></p>';
 
-let planRun = 0;
-async function layPlates() {
-  const run = ++planRun, P = printer(), tags = doc.people.map((_, i) => design(i));
-  try { const p = await ask('job', { tags, printer: P, opts: opts(P), want: tags.length > (phone() ? 2 : 6) ? 'plan' : 'view' }); if (run !== planRun || !p) return; plan = p; if (drawer === 'print') { drawDrawer(); look('bed'); } } catch (e) { console.error(e); toast('The plates could not be laid out. Reload and try again.'); }
+// The plan for everyone's tags. It runs after every change, feeds the score, and fills the drawer when that is open.
+let planRun = 0, found = null, spot = null; // found = ideas that save something, spot = the spool being changed
+const old = v => $('#score').classList.toggle('old', v);
+async function replan() {
+  const run = ++planRun, P = usual(), bed = drawer === 'print' && shop.who === 'me' && P === printer() && doc.people.length <= (phone() ? 2 : 10); old(true);
+  try {
+    const p = await ask('plan', { tags: doc.people.map((_, i) => design(i)), printer: P, opts: opts(P), bed }); if (run !== planRun || !p) return;
+    const was = plan; plan = { ...p, P }; found = null; showScore(was); if (drawer !== 'print') return; drawDrawer(); if (view === 'bed' || !was) look('bed'); advise(run);
+  } catch (e) { console.error(e); toast('The plates could not be laid out. Reload and try again.'); }
 }
-function showBed() { const P = printer(); if (P && plan?.plates[0].items.every(i => i.parts)) stage.bed(plan, P.bed); else { stage.go('front'); if (drawer === 'print' && !plan) return; } }
+const settle = (from, fn) => { const c = structuredClone(from); for (const s of [c.look, ...c.people.map(p => p.own).filter(Boolean)]) fn(s); return c; }; // a copy with every look changed
+function apply(idea) { return idea.id === 'same' ? { look: { ...styleOf() }, people: doc.people.map(({ own, ...p }) => p) } : settle(doc, s => Object.assign(s, idea.patch)); }
+async function advise(run) { // try each idea on the whole print and keep what saves at least a tenth of a gram
+  const P = printer(); if (!P || P === STL || !shop.ams || shop.goal !== 'waste' || shop.who !== 'me') return;
+  const fine = i => { const c = apply(i); return c.people.every((_, k) => !clash(design(k, c)) || clash(design(k))); }, few = doc.people.length > 12;
+  const all = ideas(styleOf(), doc.people.some(p => p.own)).filter(i => fine(i) && !(few && ['flat', 'mold'].includes(i.id)));
+  const r = await ask('compare', { printer: P, ideas: all.map(i => { const c = apply(i); return { id: i.id, tags: c.people.map((_, k) => design(k, c)), opts: opts(P) }; }) }); if (run !== planRun || !r) return;
+  const best = new Map(); for (const i of all) { const o = r.find(x => x.id === i.id), saves = plan.lost - o.lost; if (saves >= 0.1 && !(o.moves > plan.moves) && saves > (best.get(i.family)?.saves || 0)) best.set(i.family, { ...i, saves }); }
+  found = [...best.values()].sort((a, b) => b.saves - a.saves).slice(0, 3); if (drawer === 'print' && $('#tips')) $('#tips').innerHTML = tips(found, plan, shop, doc.people.length);
+}
+let ticking = 0;
+function showScore(was) {
+  const el = $('#score'), P = plan.P, n = doc.people.length, from = [...el.querySelectorAll('[data-num]')].map(b => +b.dataset.num);
+  el.innerHTML = score(plan, `${n > 1 ? n + ' tags' : '1 tag'}, ${printer() ? (P === STL ? 'any printer' : P.label + (shop.ams ? '' : ' by hand')) : 'if you use a P1S'}`) + '<em></em>'; old(false);
+  const t = totals(plan), gone = was ? t.gone - totals(was).gone : 0; el.setAttribute('aria-label', `This print takes ${t.all.toFixed(1)} grams of plastic: ${t.used.toFixed(1)} in the tag${n > 1 ? 's' : ''} and ${t.gone.toFixed(1)} purged. See the plan`);
+  if (Math.abs(gone) > 0.05 && shop.goal === 'waste') { const e = el.querySelector('em'); e.textContent = `${gone > 0 ? '+' : '\u2212'}${Math.abs(gone).toFixed(1)} g purged`; e.className = gone > 0 ? 'up' : 'down'; }
+  const nums = [...el.querySelectorAll('[data-num]')], to = nums.map(b => +b.dataset.num), start = performance.now(), id = ++ticking; if (still || document.hidden || !from.length) return;
+  const tick = now => { if (id !== ticking) return; const k = Math.min(1, (now - start) / 420), q = 1 - (1 - k) ** 3; nums.forEach((b, i) => { b.textContent = (from[i] + (to[i] - from[i]) * q).toFixed(1); }); if (k < 1) requestAnimationFrame(tick); }; tick(start);
+}
+const reshop = () => { keepShop(); old(true); replan(); freshen(); }; // the printer, its spools or the goal changed
+function showBed() { const P = printer(); if (P && plan?.P === P && plan.plates[0].items.every(i => i.parts)) stage.bed(plan, P.bed); else stage.go('front'); }
 
 // ---------- downloads ----------
 function save(bytes, name, type) { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([bytes], { type })); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
@@ -321,7 +338,7 @@ async function download(fit) {
   const P = printer(); if (!P) { $('#printer')?.focus(); return toast('Choose a printer first.'); }
   const stl = P === STL, name = fit ? 'CrewTag-fit-test' : fileName(), b = $('.next .main'); if (b) { b.disabled = true; b.textContent = 'Building the file'; }
   try {
-    const bytes = await ask('job', { tags: fit ? [design()] : doc.people.map((_, i) => design(i)), printer: P, opts: opts(P), want: stl ? 'stl' : '3mf', title: name, fit, petg: shop.petg, readme: README });
+    const bytes = await ask('file', { tags: fit ? [design()] : doc.people.map((_, i) => design(i)), printer: P, opts: opts(P), stl, title: name, fit, petg: shop.petg, readme: README });
     save(bytes, name + (stl ? '.zip' : '.3mf'), stl ? 'application/zip' : 'model/3mf'); toast(`${name}${stl ? '.zip' : '.3mf'} is in your downloads folder.`);
   } catch (e) { console.error(e); toast('The file could not be built. Reload the page and try again.'); }
   if (drawer) drawDrawer();
@@ -355,18 +372,25 @@ async function surprise() { // shape, font and icon from one look, colors and le
     const d = clean({ ...design(), ...o }), t = await ask('build', { d }); if (!t.checks.length && !clash(d) || i === 5) return change(() => Object.assign(styleOf(), o));
   }
 }
+function swap() { // the planner found a better color for the outside spool
+  const f = plan.move?.right ? plan.slots[plan.move.right - 1].id : '', s = shop.spots, was = s[4]; if (!f) { shop.outside = false; return; }
+  const at = s.indexOf(f); s[4] = f; if (at >= 0 && at < 4) s[at] = ''; const need = plan.slots.map(x => x.id); if (need.includes(was)) { const k = [0, 1, 2, 3].find(i => !s[i]) ?? [0, 1, 2, 3].find(i => !need.includes(s[i])); if (k !== undefined) s[k] = was; }
+}
 const step = by => { on = (on + by + doc.people.length) % doc.people.length; $('#who').dataset.n = ''; after(); if (drawer === 'crew') openDrawer('crew'); };
 const acts = {
   async link() { const url = shareUrl(); if (navigator.share && phone()) { try { await navigator.share({ title: 'CrewTag', url }); } catch { /* closed */ } return; } try { await navigator.clipboard.writeText(url); toast('Link copied. It opens this exact design.'); } catch { const i = document.createElement('textarea'); i.value = url; document.body.append(i); i.select(); document.execCommand('copy'); i.remove(); toast('Link copied.'); } },
   undo: () => { $('#who').dataset.n = ''; travel(past, next); }, redo: () => { $('#who').dataset.n = ''; travel(next, past); },
   fix: b => fix(b.dataset.code), theme: b => { const t = THEMES.find(x => x.id === b.dataset.id); change(() => Object.assign(styleOf(), Object.fromEntries(STYLE.map(k => [k, t[k]])))); }, surprise,
-  mine() { if (!shop.have.length) return acts.spools(); shop.mine = !shop.mine; store.set('shop', JSON.stringify(shop)); drawDeck(); },
+  mine() { if (!shop.have.length) return acts.spools(); shop.mine = !shop.mine; keepShop(); drawDeck(); },
   spools() { page.color = 'have'; open('color'); }, fold() { big[tab] = !big[tab]; sync(); }, close: () => closeDrawer(),
   crew: () => (drawer === 'crew' ? closeDrawer() : (drawer === 'print' && closeDrawer(true), openDrawer('crew'))), prev: () => step(-1), nextone: () => step(1),
   add() { change(() => { doc.people.push({ name: '', team: doc.people[on].team, num: '' }); on = doc.people.length - 1; }); openDrawer('crew'); $(`#drawer [data-in="name"][data-i="${on}"]`)?.focus(); },
   drop(b) { const i = +b.dataset.i; change(() => { if (doc.people.length > 1) doc.people.splice(i, 1); if (on > i) on--; }); openDrawer('crew'); },
   same(b) { change(() => { delete doc.people[+b.dataset.i].own; }); openDrawer('crew'); }, teamall() { change(() => { const t = doc.people[on].team; doc.people.forEach(p => { p.team = t; }); }); openDrawer('crew'); toast('Same second line for everyone.'); },
   paste: () => addList($('#paste').value), pose(b) { stage.go(b.dataset.v); view = ''; lit(b.dataset.v); $$('#views button').forEach(x => x.setAttribute('aria-pressed', 'false')); if (phone()) closeDrawer(); },
+  score: () => (drawer === 'print' ? $('#plan')?.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' }) : open('print')),
+  spot(b) { spot = spot === +b.dataset.i ? null : +b.dataset.i; drawDrawer(); }, load(b) { const id = b.dataset.id; shop.spots[spot] = id; if (id && !shop.have.includes(id)) shop.have.push(id); spot = null; drawDrawer(); reshop(); },
+  swap() { swap(); drawDrawer(); reshop(); toast('Planned. Load the spools marked Load before you print.'); }, idea(b) { const i = found?.find(x => x.id === b.dataset.id); if (i) { change(() => { doc = apply(i); }); toast(`Done. That saves ${i.saves.toFixed(1)} g.`); } },
   visit(b) { closeDrawer(true); on = +b.dataset.i; $('#who').dataset.n = ''; after(); }, download: () => download(false), fit: () => download(true),
 };
 document.addEventListener('click', e => {
@@ -376,8 +400,8 @@ document.addEventListener('click', e => {
   if (s.page) { page[tab] = s.page; return sync(); }
   if (s.roll) return $('#scroll').scrollBy({ left: s.roll * $('#scroll').clientWidth * 0.7, behavior: still ? 'auto' : 'smooth' });
   if (s.act) return acts[s.act]?.(b);
-  if (s.have) { shop.have = shop.have.includes(s.have) ? shop.have.filter(x => x !== s.have) : [...shop.have, s.have]; store.set('shop', JSON.stringify(shop)); return drawDeck(); }
-  if (s.shop) { shop[s.shop] = s.shop === 'who' ? s.val : !!s.val; store.set('shop', JSON.stringify(shop)); if (s.shop !== 'petg') plan = null; return drawDrawer(); }
+  if (s.have) { shop.have = shop.have.includes(s.have) ? shop.have.filter(x => x !== s.have) : [...shop.have, s.have]; keepShop(); return drawDeck(); }
+  if (s.shop) { shop[s.shop] = ['who', 'goal'].includes(s.shop) ? s.val : s.val === 'true'; spot = null; if (s.shop === 'petg') keepShop(); else reshop(); return drawDrawer(); }
   if (s.set) {
     const k = s.set; change(() => {
       const o = styleOf(), v = s.val; if (k === 'sets') { const t = THEMES.find(x => x.id === v); for (const c of COLORS) o[c] = t[c]; return; }
@@ -396,7 +420,8 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const t = e.target, s = t.dataset;
   if (s.check) return change(() => { styleOf()[s.check] = t.checked; });
-  if (t.id === 'printer' || t.id === 'spool') { shop[t.id] = t.value; store.set('shop', JSON.stringify(shop)); plan = null; drawDrawer(); if (shown) weigh(shown); }
+  if (s.flag) { shop[s.flag] = t.checked; spot = null; drawDrawer(); return reshop(); }
+  if (t.id === 'printer') { shop.printer = t.value; spot = null; drawDrawer(); reshop(); }
 });
 document.addEventListener('focusin', e => {
   const t = e.target, i = t.dataset?.i; if (t.dataset?.in === 'name' && t.value === DEFAULT.name) t.select();
@@ -410,10 +435,10 @@ const t0 = t => t.dataset?.in && !t.dataset.i;
 $('#deck').addEventListener('wheel', e => { const s = e.target.closest?.('.scroll'); if (s && !s.closest('.big') && Math.abs(e.deltaY) > Math.abs(e.deltaX) && s.scrollWidth > s.clientWidth && !e.target.closest('.info')) { e.preventDefault(); s.scrollLeft += e.deltaY; } }, { passive: false });
 addEventListener('resize', () => { drawn = ''; sync(); });
 addEventListener('hashchange', () => { const m = location.hash.match(/^#d=([\w-]+)/); if (m && m[1] !== pack(doc)) load(m[1]); });
-function load(code) { try { doc = unpack(code); on = 0; plan = null; $('#who').dataset.n = ''; return true; } catch { toast('That link is not complete, so this is a fresh start.'); return false; } finally { if (printers.length) { sync(); preview(); } } }
+function load(code) { try { doc = unpack(code); on = 0; $('#who').dataset.n = ''; return true; } catch { toast('That link is not complete, so this is a fresh start.'); return false; } finally { if (printers.length) { sync(); preview(); } } }
 
 // ---------- start ----------
-try { const s = JSON.parse(store.get('shop') || 'null'); if (s) shop = { printer: String(s.printer || ''), ams: s.ams !== false, spool: FILAMENTS.some(f => f.id === s.spool) ? s.spool : '', who: s.who === 'other' ? 'other' : 'me', petg: s.petg === true, have: (Array.isArray(s.have) ? s.have : []).filter(x => FILAMENTS.some(f => f.id === x)), mine: s.mine === true }; } catch { /* start clean */ }
+try { const s = JSON.parse(store.get('shop') || 'null'); if (s) shop = { printer: String(s.printer || ''), ams: s.ams !== false, outside: s.outside !== false, spots: [0, 1, 2, 3, 4].map(i => { const f = Array.isArray(s.spots) ? s.spots[i] : i === 4 ? s.spool : ''; return FILAMENTS.some(x => x.id === f) ? f : ''; }), goal: GOALS.some(g => g[0] === s.goal) ? s.goal : 'waste', who: s.who === 'other' ? 'other' : 'me', petg: s.petg === true, have: (Array.isArray(s.have) ? s.have : []).filter(x => FILAMENTS.some(f => f.id === x)), mine: s.mine === true }; } catch { /* start clean */ }
 const given = location.hash.match(/^#d=([\w-]+)/)?.[1], saved = store.get('last');
 if (!(given && load(given)) && saved) { try { doc = unpack(saved); } catch { /* start clean */ } }
 const base = new URL('../data/', import.meta.url);
