@@ -198,7 +198,7 @@ module picture(h) difference() {
   scale(h / pic[2] / 1000) polygon(points = pic[3], paths = pic[4]);
   if (apron && len(Number_on_apron) > 0) { nw = wide(Number_on_apron, number_font, 1.1); u = h / pic[2]; s = u * min(0.235, 0.6 / nw); translate([0, -0.235 * u - s / 2]) words(Number_on_apron, number_font, s, 1.1); }
 }
-module wrap(r, close) offset(r = -close) offset(r = r + close) children(); // grows a shape and closes small gaps
+module wrap(r, close) offset(r = -close, $fn = 16) offset(r = r + close, $fn = 16) children(); // grows a shape and closes small gaps
 module drop() for (i = [0:8]) translate([i * 0.14, -i * 0.14]) children();
 function where() = both ? [-1, 1] : picture_side == "Right" ? [1] : [-1];
 
@@ -279,14 +279,14 @@ module wave_row(j) for (i = [-5:5]) translate([(i + (j % 2 != 0 ? 0.5 : 0)) * 9.
 
 // Room around the artwork that stays plain. A pattern in the letters' own color stays further away.
 module clear_zone(name, team) { far = loose ? 1.7 : pattern == "Paint drips" && !two ? 0.4 : printed && !two && edge_color == letter_color ? 4.6 : 2.4; back = loose || (pattern == "Paint drips" && !two) ? 0 : far - (far > 3 ? 1.4 : 0.9);
-  offset(r = -back) offset(r = far) { ink_art(name, team); under_art(name, team); } }
-module pattern_cut(name, team) if (pattern_on) offset(r = 0.22) offset(r = -0.22) difference() { // sunk into the face, or printed on it
+  offset(r = -back, $fn = 16) offset(r = far, $fn = 16) { ink_art(name, team); under_art(name, team); } }
+module pattern_cut(name, team) if (pattern_on) offset(r = 0.22, $fn = 8) offset(r = -0.22, $fn = 8) difference() { // sunk into the face, or printed on it
   intersection() { offset(r = -0.7) opening(name, team); if (printed || !raised) pattern_art(boxes(name, team)); else difference() { square([W + 40, H + 20], center = true); pattern_art(boxes(name, team)); } }
   clear_zone(name, team);
 }
 
 // ---------- outlines ----------
-module soft(r) offset(r = -r) offset(r = 2 * r) offset(r = -r) children();
+module soft(r, n = 32) offset(r = -r, $fn = n) offset(r = 2 * r, $fn = n) offset(r = -r, $fn = n) children();
 module outline() polygon(outer_points);
 // The opening in the frame. "Cut to name" hugs blocks around the words and the picture.
 module opening(name, team) {
@@ -308,8 +308,8 @@ module frame_outline(name, team) { if (cut) offset(r = rim) opening(name, team);
 module frame_side(name, team) {
   t = rim_top; e = cut || test ? "Slim" : edge_style; top = e == "Coin edge" ? 0.4 : e == "Rugged" ? 0.5 : 0.7;
   offset(r = -($z < 0.4 ? 0.4 - $z : e == "Double step" ? ($z > t - 0.8 ? 1.1 + max(0, $z - t + 0.35) : max(0, $z - t + 1.1)) : max(0, $z - t + top))) {
-    if (e == "Coin edge" && $z > 0.8) difference() { outline(); for (p = walk(outer_points, 1.5)) translate([p[0], p[1]]) circle(0.42, $fn = 12); }
-    else if (e == "Rugged") soft(0.25) difference() { outline(); for (p = walk(outer_points, 7.4)) translate([p[0], p[1]]) rotate(p[2]) square([2.4, 1.7], center = true); }
+    if (e == "Coin edge" && $z > 0.8) difference() { outline(); for (p = walk(outer_points, 1.5)) translate([p[0], p[1]]) circle(0.42, $fn = 8); }
+    else if (e == "Rugged") soft(0.25, 8) difference() { outline(); for (p = walk(outer_points, 7.4)) translate([p[0], p[1]]) rotate(p[2]) square([2.4, 1.7], center = true); }
     else frame_outline(name, team);
   }
 }
@@ -327,18 +327,18 @@ rim_top = plate_top + rim_above;
 // ---------- parts ----------
 // Each part is a stack of flat slices, never coarser than the printed layers.
 module stack(levels) { z = sorted(levels); for ($i = [0:len(z) - 2]) translate([0, 0, z[$i]]) linear_extrude(z[$i + 1] - z[$i]) { $z = (z[$i] + z[$i + 1]) / 2; children(); } }
-function ramp(a, b) = concat([for (i = [0:floor((b - a) / step + 0.01)]) a + i * step], [b]);
+function ramp(a, b, s = step) = concat([for (i = [0:floor((b - a) / s + 0.01)]) a + i * s], [b]);
 
 module pocket() difference() { circle(d = md + magnet_gap, $fn = 64); ri = (md + magnet_rib[fit]) / 2; for (i = [0:3]) rotate(45 + 90 * i) translate([ri + 0.55, 0]) circle(0.55, $fn = 24); }
 
 module frame(name, team) {
-  f = floor_z; pads = 5;
-  stack(concat(ramp(0, 0.4), [0.2, skin, f, f + bump], ramp(f + lip_start, f + lip_start + lip_over), [0.8, rim_top - 1.1], ramp(rim_top - 0.8, rim_top))) {
-    difference() {
-      frame_side(name, team);
+  f = floor_z;
+  difference() {
+    stack(concat(ramp(0, 0.4), [0.8, rim_top - 1.1], ramp(rim_top - 0.8, rim_top, 0.2))) frame_side(name, team);
+    stack(concat([-0.1, 0.2, 0.4, skin, f, f + bump], ramp(f + lip_start, f + lip_start + lip_over), [rim_top - 0.2, rim_top + 0.1])) {
       if ($z > f) difference() {
         if ($z < f + lip_start + lip_over) stretch(lip_over - max(0, $z - f - lip_start)) opening(name, team);
-        else offset(r = max(0, $z - rim_top + 0.25)) opening(name, team);
+        else offset(r = $z > rim_top - 0.2 ? 0.15 : 0) opening(name, team);
         if ($z < f + bump) for (x = [-5.5, 5.5]) translate([x, 0]) square([1.2, 10], center = true); // pads that stop rattles
       }
       else {
