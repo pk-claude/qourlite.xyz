@@ -1,11 +1,18 @@
 // CrewTag catalog: every size, theme, font, magnet and rule in one place.
 // The MakerWorld file (makerworld/crewtag.scad) uses the same numbers, so parts from either one fit together.
 
-export const SIZES = {
-  s: { id: 's', label: 'Slim', w: 70, h: 24, note: 'Name only, or a short second line' },
-  m: { id: 'm', label: 'Standard', w: 76, h: 32, note: 'The everyday size' },
-  l: { id: 'l', label: 'Large', w: 90, h: 40, note: 'Long names and big icons' },
-};
+// Outside width and height in millimetres. Any size inside LIMITS works; these are the ready-made ones.
+export const SIZES = [
+  { id: 'slim', label: 'Slim', w: 70, h: 24 },
+  { id: 'small', label: 'Small', w: 76, h: 32 },
+  { id: 'medium', label: 'Medium', w: 100, h: 42 },
+  { id: 'large', label: 'Large', w: 130, h: 54 },
+  { id: 'xl', label: 'Extra large', w: 160, h: 66 },
+];
+export const LIMITS = { w: [60, 160], h: [20, 70], tall: 0.6 }; // tall = most height as a share of the width
+export const BEFORE = { s: [70, 24], m: [76, 32], l: [90, 40] }; // links made before sizes could be typed in
+// Artwork is drawn for a tag of 76 x 32 mm and enlarged from there, so outlines, patterns and gaps grow with the tag.
+export const zoom = (w, h) => Math.max(1, Math.min(w / 76, h / 32));
 
 export const SHAPES = [
   { id: 'smooth', label: 'Smooth' },
@@ -224,15 +231,19 @@ export const MECH = {
   magnetDepth: 0.2, // pocket depth minus magnet thickness
   pad: 0.4, // raised pads that press the face up against the lips so it cannot rattle
   hole: 5, // push-out hole
-  spacing: 40, // magnet centres on every frame size, so any backer fits any tag
+  spacing: 40, // magnet centres
   spacingSmall: 26, // short cut-to-name tags
   flatFloor: 1.0, // floor when there are no magnets inside
   inlay: 0.8, // depth of flush lettering
+  rim: 0, // extra frame width
 };
+// A long face bends more easily, so wide tags get a stiffer face, a deeper hold and magnets further apart.
+export const WIDE = 96;
+export const mech = w => (w < WIDE ? MECH : { ...MECH, plate: 1.4, tab: 0.8, lipOver: 1.0, rim: 0.5, spacing: 70 });
 
 export const DEFAULT = {
   v: 2, name: 'ALEX', team: 'GARDEN', num: '', upper: true,
-  size: 'm', theme: 'crew', shape: 'smooth', frame: 'slim', surface: 'none', ink: false, letters: 'outline', trim: 'none', layout: 'classic', font: 'archivo',
+  w: 130, h: 54, theme: 'crew', shape: 'smooth', frame: 'slim', surface: 'none', ink: false, letters: 'outline', trim: 'none', layout: 'classic', font: 'archivo',
   base: 'black', plate: 'orange', edge: 'black', text: 'white', accent: '',
   icon: 'apron', iconPos: 'left',
   build: 'clip', mount: 'magnets', magnet: '10x2', md: 10, mt: 2, count: 2, backer: true, fit: 'normal',
@@ -269,13 +280,14 @@ export function clean(o) {
   const inside = obj => v => typeof v === 'string' && Object.hasOwn(obj, v), one = (...a) => v => a.includes(v), color = v => FILAMENTS.some(f => f.id === v), of = list => v => list.some(x => x.id === v);
   for (const [k, n] of [['name', 28], ['team', 32], ['num', 5]]) if (typeof s[k] === 'string') d[k] = s[k].replace(/\s+/g, ' ').slice(0, n);
   for (const k of ['upper', 'ink', 'backer']) pick(k, v => typeof v === 'boolean');
-  pick('size', inside(SIZES)); pick('mount', inside(MOUNTS));
   for (const [k, list] of [['shape', SHAPES], ['frame', FRAMES], ['surface', SURFACES], ['letters', LETTERS], ['trim', TRIMS], ['layout', LAYOUTS], ['font', FONTS], ['theme', [...THEMES, { id: '' }]]]) pick(k, of(list));
   for (const k of ['base', 'plate', 'edge', 'text']) pick(k, color); pick('accent', v => v === '' || color(v));
   pick('icon', v => typeof v === 'string' && /^[a-z-]{0,24}$/.test(v)); pick('iconPos', one('left', 'right', 'both', 'none'));
   pick('build', one('clip', 'solid')); pick('count', one(2, 3)); pick('fit', one('snug', 'normal', 'loose'));
   pick('magnet', v => v === 'custom' || MAGNETS.some(m => m.id === v));
+  pick('mount', inside(MOUNTS));
   const m = MAGNETS.find(x => x.id === d.magnet), num = (v, a, b, z) => (Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : z);
+  d.w = Math.round(num(s.w, ...LIMITS.w, DEFAULT.w)); d.h = Math.round(Math.min(num(s.h, ...LIMITS.h, DEFAULT.h), d.w * LIMITS.tall));
   d.md = m ? m.d : num(s.md, 4, 15, 10); d.mt = m ? m.t : num(s.mt, 1, 5, 2);
   return d;
 }

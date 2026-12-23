@@ -16,7 +16,8 @@ More_tags = "";
 /* [2. Look] */
 // Sets colors, shape, pattern, lettering and picture in one go
 Look = "/*DEFAULT_THEME*/"; // [/*THEMES*/]
-Size = "Standard 76 x 32 mm"; // [Slim 70 x 24 mm, Standard 76 x 32 mm, Large 90 x 40 mm]
+// Medium is a little longer than a credit card, Large is as high as one and half again as long
+Size = "/*DEFAULT_SIZE*/"; // [/*SIZES*/]
 Picture = "From the look"; // [From the look, None, /*ICONS*/]
 
 /* [Change the look] */
@@ -60,7 +61,9 @@ look_table = [
 /*THEME_TABLE*/
 ];
 // Outlines and letter widths are stored as text, two letters per number: see unpack() below.
-// shape: [label, slim, standard, large]. Each size: [outside, opening shape, bead line] as the right half from top to bottom in 1/40 mm, then two bolt spots
+// size: [label, width, height, enlarged by, room for a name cut to its outline]. Artwork is drawn small and enlarged from there
+size_table = [/*SIZE_TABLE*/];
+// shape: [label, then one entry per size]. Each: [outside, opening shape, bead line] as the right half from top to bottom in 1/40 mm, then two bolt spots
 shape_table = [
 /*SHAPE_TABLE*/
 ];
@@ -117,11 +120,13 @@ mag = Holds_on_with == "Round magnets";
 md = Magnet == "My own size" ? My_magnet_diameter : find(magnet_table, Magnet)[1];
 mt = Magnet == "My own size" ? My_magnet_thickness : find(magnet_table, Magnet)[2];
 test = What_to_print == "Fit test";
-dims = Size[0] == "S" && Size[1] == "l" ? [70, 24, 66, 17] : Size[0] == "L" ? [90, 40, 92, 29] : [76, 32, 76, 22];
-W = test ? 44 : dims[0];
-H = test ? 20 : dims[1];
+dims = find(size_table, Size); size_at = [for (i = [0:len(size_table) - 1]) if (size_table[i][0] == Size) i][0];
+zoom = test ? 1 : dims[3]; // everything up to "outlines" is drawn small; full() enlarges it
+W = test ? 44 : dims[1] / zoom;
+H = test ? 20 : dims[2] / zoom;
 cut = shape == "Cut to name" && !test;
-rim = cut || test ? find(frame_table, "Slim")[1] : find(frame_table, edge_style)[1];
+slim_rim = (find(frame_table, "Slim")[1] + rims[W * zoom < broad_from ? 0 : 1]) / zoom;
+rim = cut || test ? slim_rim : slim_rim + (find(frame_table, edge_style)[1] - find(frame_table, "Slim")[1]) / zoom;
 trim_line = cut || test ? "None" : trim_name;
 outlined = style == "Outlined"; shadow = style == "Block shadow"; two = (outlined || shadow) && !test; // letters in two colors
 grow = !two ? 0 : outlined ? 0.75 : 1.1; // room the second color takes around the letters
@@ -136,7 +141,7 @@ people = test ? [["FIT", ""]] : concat([[Name, Second_line]], [for (s = split(Mo
 // ---------- outlines as points ----------
 function flip(v) = [for (i = [len(v) - 1:-1:0]) v[i]];
 function whole(h) = concat(h, [for (p = flip(h)) if (abs(p[0]) > 0.001) [-p[0], p[1]]]);
-card = test ? trial_shape : cut ? undef : find(shape_table, shape)[Size[1] == "l" ? 1 : Size[0] == "L" ? 3 : 2];
+card = test ? trial_shape : cut ? undef : find(shape_table, shape)[size_at + 1];
 body = card == undef ? undef : unpack(card[1], 40);
 outer_points = card == undef ? undef : whole(len(card[0]) == 0 ? body : unpack(card[0], 40));
 body_top = body == undef ? H / 2 : body[0][1]; body_bottom = body == undef ? -H / 2 : min([for (p = body) p[1]]);
@@ -173,7 +178,7 @@ function join(w, a, b) = a >= b ? "" : a == b - 1 ? w[a] : str(w[a], " ", join(w
 // Result: [icon w, icon h, icon gap, name scale, name w, name h, team scale, team h, line gap, block w, block h, total w, choice]
 function arrange(k, share, c, team, banner) = let (
   second = len(team) > 0 && !banner,
-  mw = cut ? dims[2] : open_width - 2 * pad, mh = cut ? dims[3] : open_height - (banner ? pad + band_height + 1.4 : 2 * pad),
+  mw = cut ? dims[4] : open_width - 2 * pad, mh = cut ? dims[5] : open_height - (banner ? pad + band_height + 1.4 : 2 * pad),
   w = mw * k, h = mh * k, tw1 = wide(team, small_font, 1.13),
   iw = sides ? min(w * share, min(h * (panel ? 0.92 : 1), 26) * pic[1] / pic[2]) : 0, ih = sides ? iw * pic[2] / pic[1] : 0, ig = sides ? max(2, w * 0.035) + grow + (panel ? 2.6 : 0) : 0,
   room = w - sides * (iw + ig), small = second ? max(h * 0.2, 2.9) : 0,
@@ -221,7 +226,7 @@ module panels(name, team) if (panel) { a = layout(name, team, banner_for(team));
   intersection() { panel_room(name, team); for (s = where()) polygon([[s * (x - (ym - y0) * k), y0], [s * 200, y0], [s * 200, 200], [s * (x + (200 - ym) * k), 200]]); } }
 module trim_art(name, team) {
   module ring(a, b) difference() { offset(r = -a) opening(name, team); offset(r = -b) opening(name, team); }
-  y1 = body_top - rim; y0 = body_bottom + rim; w = open_width / 2; shrink = 1 - 2 * (rim - 1.7) / W; shrink_y = 1 - 2 * (rim - 1.7) / H;
+  y1 = body_top - rim; y0 = body_bottom + rim; w = open_width / 2; shrink = 1 - 2 * (rim - slim_rim) / W; shrink_y = 1 - 2 * (rim - slim_rim) / H;
   track = card == undef ? [] : [for (p = whole(unpack(card[2], 40))) [p[0] * shrink, p[1] * shrink_y]];
   if (trim_line == "Fine line") ring(0.9, 1.5);
   if (trim_line == "Double line") { ring(0.8, 1.4); ring(2, 2.6); }
@@ -294,7 +299,8 @@ module pattern_cut(name, team) if (pattern_on) offset(r = 0.22, $fn = 8) offset(
 
 // ---------- outlines ----------
 module soft(r, n = 32) offset(r = -r, $fn = n) offset(r = 2 * r, $fn = n) offset(r = -r, $fn = n) children();
-module outline() polygon(outer_points);
+module full() scale(zoom) children();
+module outline() polygon(outer_points * zoom);
 // The opening in the frame. "Cut to name" hugs blocks around the words and the picture.
 module opening(name, team) {
   if (!cut) offset(r = -rim) polygon(whole(body));
@@ -310,26 +316,27 @@ module opening(name, team) {
     }
   }
 }
-module frame_outline(name, team) { if (cut) offset(r = rim) opening(name, team); else outline(); }
+module frame_outline(name, team) { if (cut) offset(r = find(frame_table, "Slim")[1] + rims[broad(name, team)]) full() opening(name, team); else outline(); }
 // Outside of the frame at height $z, with its edge style.
 module frame_side(name, team) {
-  t = rim_top; e = cut || test ? "Slim" : edge_style; top = e == "Coin edge" ? 0.4 : e == "Rugged" ? 0.5 : 0.7;
+  t = rim_top(name, team); e = cut || test ? "Slim" : edge_style; top = e == "Coin edge" ? 0.4 : e == "Rugged" ? 0.5 : 0.7;
   offset(r = -($z < 0.4 ? 0.4 - $z : e == "Double step" ? ($z > t - 0.8 ? 1.1 + max(0, $z - t + 0.35) : max(0, $z - t + 1.1)) : max(0, $z - t + top))) {
-    if (e == "Coin edge" && $z > 0.8) difference() { outline(); for (p = walk(outer_points, 1.5)) translate([p[0], p[1]]) circle(0.42, $fn = 8); }
-    else if (e == "Rugged") soft(0.25, 8) difference() { outline(); for (p = walk(outer_points, 7.4)) translate([p[0], p[1]]) rotate(p[2]) square([2.4, 1.7], center = true); }
+    if (e == "Coin edge" && $z > 0.8) difference() { outline(); for (p = walk(outer_points * zoom, 1.5)) translate([p[0], p[1]]) circle(0.42, $fn = 8); }
+    else if (e == "Rugged") soft(0.25, 8) difference() { outline(); for (p = walk(outer_points * zoom, 7.4)) translate([p[0], p[1]]) rotate(p[2]) square([2.4, 1.7], center = true); }
     else frame_outline(name, team);
   }
 }
 // Stretch sideways only: the shape of the tuck-under lips.
 module stretch(dx) for (s = [-1, -0.5, 0, 0.5, 1]) translate([s * dx, 0]) children();
 
-function open_w(name, team) = cut ? layout(name, team, false)[11] + 3.6 + 2 * grow : open_width;
-function spots(name, team) = open_w(name, team) < spacing + md + 6 ? spacing_small : spacing;
+function open_w(name, team) = zoom * (cut ? layout(name, team, false)[11] + 3.6 + 2 * grow : open_width);
+function broad(name, team) = (cut ? open_w(name, team) + 4 : W * zoom) < broad_from ? 0 : 1;
+function plate(name, team) = plates[broad(name, team)];
+function spots(name, team) = let (s = spacings[broad(name, team)]) open_w(name, team) < s + md + 6 ? spacing_small : s;
 function up(v) = ceil(v / layer - 0.0001) * layer;
 recess = up(mt + magnet_depth);
 floor_z = mag && !test ? skin + recess : flat_floor;
-plate_top = floor_z + plate;
-rim_top = plate_top + rim_above;
+function rim_top(name, team) = floor_z + plate(name, team) + rim_above;
 
 // ---------- parts ----------
 // Each part is a stack of flat slices, never coarser than the printed layers.
@@ -339,13 +346,13 @@ function ramp(a, b, s = step) = concat([for (i = [0:floor((b - a) / s + 0.01)]) 
 module pocket() difference() { circle(d = md + magnet_gap, $fn = 64); ri = (md + magnet_rib[fit]) / 2; for (i = [0:3]) rotate(45 + 90 * i) translate([ri + 0.55, 0]) circle(0.55, $fn = 24); }
 
 module frame(name, team) {
-  f = floor_z;
+  f = floor_z; rim_top = rim_top(name, team); lip_over = lips[broad(name, team)];
   difference() {
     stack(concat(ramp(0, 0.4), [0.8, rim_top - 1.1], ramp(rim_top - 0.8, rim_top, 0.2))) frame_side(name, team);
     stack(concat([-0.1, 0.2, 0.4, skin, f, f + bump], ramp(f + lip_start, f + lip_start + lip_over), [rim_top - 0.2, rim_top + 0.1])) {
       if ($z > f) difference() {
-        if ($z < f + lip_start + lip_over) stretch(lip_over - max(0, $z - f - lip_start)) opening(name, team);
-        else offset(r = $z > rim_top - 0.2 ? 0.15 : 0) opening(name, team);
+        if ($z < f + lip_start + lip_over) stretch(lip_over - max(0, $z - f - lip_start)) full() opening(name, team);
+        else offset(r = $z > rim_top - 0.2 ? 0.15 : 0) full() opening(name, team);
         if ($z < f + bump) for (x = [-5.5, 5.5]) translate([x, 0]) square([1.2, 10], center = true); // pads that stop rattles
       }
       else {
@@ -359,21 +366,21 @@ module frame(name, team) {
 }
 
 module face_plate(name, team) {
-  g = side[fit]; ow = open_w(name, team); reach = g + (ow < 52 ? tab_short : tab); h = cut ? 5.4 : open_height / 2 - 2.6; molded = pattern_on && !printed;
-  module body() offset(r = -g) opening(name, team);
+  g = side[fit]; ow = open_w(name, team); plate = plate(name, team); reach = g + (ow < 52 ? tab_short : tabs[broad(name, team)]); band = min(band_most, plate - reach); h = zoom * (cut ? 5.4 : open_height / 2 - 2.6); molded = pattern_on && !printed;
+  module body() offset(r = -g) full() opening(name, team);
   module reach_out(d) { body(); intersection() { stretch(d) body(); square([400, 2 * h], center = true); } }
   stack(concat([0, 0.2], ramp(band, band + reach), [band + reach, plate], molded ? [plate - mold] : [])) {
     if ($z < 0.2) offset(r = -0.2) reach_out(reach);
     else if ($z < band) reach_out(reach);
     else if ($z < band + reach) reach_out(band + reach - $z);
-    else if (molded && $z > plate - mold) difference() { body(); pattern_cut(name, team); }
+    else if (molded && $z > plate - mold) difference() { body(); full() pattern_cut(name, team); }
     else body();
   }
 }
-module outlines(name, team) if (layered) translate([0, 0, plate]) linear_extrude(edge_layer) { under_art(name, team); if (printed) pattern_cut(name, team); ink_art(name, team); }
-module letters(name, team) { z = plate + (layered ? edge_layer : 0); h = layered ? over : raise; translate([0, 0, z])
-  if (style == "Chiseled" && !test) { linear_extrude(h - 0.4) ink_art(name, team); translate([0, 0, h - 0.4]) linear_extrude(0.2) offset(r = 0.18) offset(r = -0.48) ink_art(name, team); translate([0, 0, h - 0.2]) linear_extrude(0.2) offset(r = 0.18) offset(r = -0.78) ink_art(name, team); }
-  else linear_extrude(h) ink_art(name, team); }
+module outlines(name, team) if (layered) translate([0, 0, plate(name, team)]) linear_extrude(edge_layer) full() { under_art(name, team); if (printed) pattern_cut(name, team); ink_art(name, team); }
+module letters(name, team) { z = plate(name, team) + (layered ? edge_layer : 0); h = layered ? over : raise; translate([0, 0, z])
+  if (style == "Chiseled" && !test) { linear_extrude(h - 0.4) full() ink_art(name, team); translate([0, 0, h - 0.4]) linear_extrude(0.2) offset(r = 0.18) offset(r = -0.48) full() ink_art(name, team); translate([0, 0, h - 0.2]) linear_extrude(0.2) offset(r = 0.18) offset(r = -0.78) full() ink_art(name, team); }
+  else linear_extrude(h) full() ink_art(name, team); }
 
 module backer(name, team) { sp = spots(name, team); r = md / 2 + 2.4; h = skin + recess;
   stack(concat(ramp(0, 0.4), [skin], ramp(h - 0.4, h))) difference() {
@@ -384,10 +391,10 @@ module backer(name, team) { sp = spots(name, team); r = md / 2 + 2.4; h = skin +
 
 // ---------- plates ----------
 tags = [for (p = people) [cased(p[0]), cased(p[1])]];
-fw = cut ? max([for (t = tags) open_w(t[0], t[1]) + 2 * rim]) : W;
-fh = cut ? dims[3] + 9 : H;
+fw = cut ? max([for (t = tags) open_w(t[0], t[1]) + 5]) : W * zoom;
+fh = zoom * (cut ? dims[5] + 9 : H);
 cols = max(1, floor((bed + gap) / (fw + gap)));
-bw = test ? md + 4.8 : spacing + md + 4.8;
+bw = test ? md + 4.8 : max([for (t = tags) spots(t[0], t[1])]) + md + 4.8;
 bh = md + 4.8;
 bcols = max(1, floor((bed + gap) / (bw + gap)));
 function rows(n, c) = ceil(n / c);

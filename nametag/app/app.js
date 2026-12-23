@@ -1,6 +1,7 @@
-import { SIZES, SHAPES, FRAMES, LETTERS, SURFACES, TRIMS, LAYOUTS, FONTS, FILAMENTS, COLLECTIONS, THEMES, STYLE, MOUNTS, MAGNETS, DEFAULT, filament, clean, hold } from '../engine/catalog.js';
+import { SIZES, LIMITS, BEFORE, SHAPES, FRAMES, LETTERS, SURFACES, TRIMS, LAYOUTS, FONTS, FILAMENTS, COLLECTIONS, THEMES, STYLE, MOUNTS, MAGNETS, DEFAULT, filament, clean, hold } from '../engine/catalog.js';
 import { createStage } from './stage.js';
 import { createShots } from './view.js';
+import { COMPARE } from './things.js';
 import { backOf, magnetOf, builds } from './sketch.js';
 import { esc, list, spool, GOALS, score, line, rack, tradeoff, plan as planHtml, ideas, tips, totals } from './print.js';
 
@@ -20,8 +21,8 @@ const ask = engine(() => toast('The model builder could not start. Reload the pa
 const PERSON = ['name', 'team', 'num'], LOOK = Object.keys(DEFAULT).filter(k => !PERSON.includes(k) && k !== 'v');
 const diff = o => Object.fromEntries(LOOK.filter(k => o[k] !== undefined && o[k] !== DEFAULT[k]).map(k => [k, o[k]]));
 const fresh = () => ({ people: [{ name: DEFAULT.name, team: DEFAULT.team, num: '' }], look: Object.fromEntries(LOOK.map(k => [k, DEFAULT[k]])) });
-let doc = fresh(), on = 0, tab = 'looks', drawer = '', view = 'front', built = null, shown = null, plan = null;
-const page = { looks: 'orange', shape: 'shape', surface: 'Metal and tech', letters: 'style', icon: 'Crew', color: 'sets', magnets: 'mount' }, big = { looks: true };
+let doc = fresh(), old76 = false, on = 0, tab = 'looks', drawer = '', view = 'front', built = null, shown = null, plan = null;
+const page = { looks: 'orange', size: phone() ? 'card' : 'all', shape: 'shape', surface: 'Metal and tech', letters: 'style', icon: 'Crew', color: 'sets', magnets: 'mount' }, big = { looks: true };
 let shop = { printer: '', ams: true, outside: true, spots: ['', '', '', '', ''], goal: 'waste', who: 'me', petg: false, have: [], mine: false };
 const keepShop = () => store.set('shop', JSON.stringify(shop));
 // own = what is different about one person: a whole look of their own, or only the change that made a long name fit.
@@ -29,14 +30,17 @@ const design = (i = on, from = doc) => clean({ ...from.look, ...from.people[i], 
 const styleOf = () => doc.people[on].own || doc.look; // where a change of look is stored
 const whole = o => LOOK.every(k => o[k] !== undefined), worn = () => ({ ...doc.look, ...doc.people[on].own }), apart = () => doc.people.filter(p => p.own && whole(p.own)).length;
 
-const pack = d => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ p: d.people.map(p => [p.name, p.team, p.num, ...(!p.own ? [] : whole(p.own) ? [diff(p.own)] : [p.own, 1])]), l: diff(d.look) })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const pack = d => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ v: 3, p: d.people.map(p => [p.name, p.team, p.num, ...(!p.own ? [] : whole(p.own) ? [diff(p.own)] : [p.own, 1])]), l: diff(d.look) })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 function unpack(code) {
   const j = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
+  if (!j.v) { // made before sizes could be typed in: keep the size it had
+    const up = o => { const { size, ...rest } = o, b = BEFORE[size]; return b ? { ...rest, w: b[0], h: b[1] } : rest; }; j.l = up({ size: 'm', ...j.l }); for (const p of j.p) if (p[3]) p[3] = up(p[4] ? p[3] : { size: 'm', ...p[3] });
+  }
   const style = o => { const c = clean({ ...DEFAULT, ...o }); return Object.fromEntries(LOOK.map(k => [k, c[k]])); };
   const look = style(j.l), part = o => { const c = clean({ ...look, ...o }); return Object.fromEntries(LOOK.filter(k => o[k] !== undefined).map(k => [k, c[k]])); };
   const people = (Array.isArray(j.p) ? j.p : []).slice(0, 60).filter(Array.isArray).map(([name, team, num, own, some]) => { const c = clean({ name, team: team ?? '', num: num ?? '' }); return { name: typeof name === 'string' ? c.name : '', team: c.team, num: c.num, ...(own ? { own: some ? part(own) : style(own) } : {}) }; });
   if (!people.length) throw new Error('empty');
-  return { people, look };
+  return { people, look, before: !j.v };
 }
 const shareUrl = () => location.origin + location.pathname + '#d=' + pack(doc);
 const store = { get(k) { try { return localStorage.getItem('crewtag.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('crewtag.' + k, v); } catch { /* private window */ } } };
@@ -48,12 +52,12 @@ const usual = () => printer() || printers.find(p => p.id === 'p1s'); // the scor
 const opts = P => (P === STL ? { apart: true } : { ams: shop.ams, goal: shop.goal, outside: shop.outside, spots: shop.spots.map((s, i) => (i < 4 || P.dual && shop.outside ? s : '')) });
 
 // ---------- live preview ----------
-const stage = createStage($('#view'), $('#calls'));
-const COLORS = ['base', 'plate', 'edge', 'text', 'accent'], SNAP = ['shape', 'frame', 'size', 'layout', 'build'], BACK = ['mount', 'magnet', 'md', 'mt', 'count', 'backer', 'fit'];
+const stage = createStage($('#view'), $('#calls'), $('#sizes'));
+const COLORS = ['base', 'plate', 'edge', 'text', 'accent'], SNAP = ['shape', 'frame', 'layout', 'build'], BACK = ['mount', 'magnet', 'md', 'mt', 'count', 'backer', 'fit'];
 // Which move shows this change best.
 function move(a, b) {
   const k = Object.keys(b).filter(q => a[q] !== b[q] && q !== 'theme'), only = list => k.every(q => list.includes(q));
-  if (!k.length) return 'none'; if (only([...PERSON, 'upper'])) return 'rise'; if (only(COLORS)) return 'tint'; if (only(BACK)) return 'load';
+  if (!k.length) return 'none'; if (only(['w', 'h'])) return 'grow'; if (only([...PERSON, 'upper'])) return 'rise'; if (only(COLORS)) return 'tint'; if (only(BACK)) return 'load';
   return k.filter(q => STYLE.includes(q)).length > 4 ? 'flip' : k.some(q => SNAP.includes(q)) ? 'snap' : 'wipe';
 }
 let busy = false, dirty = false;
@@ -74,24 +78,25 @@ function clash(d) { // letters nobody could read
 }
 function report() {
   const d = design(), s = built.size, c = built.checks.find(x => x.level === 'stop') || clash(d) || built.checks[0];
-  $('#size').innerHTML = `<b>${Math.round(s.w)} x ${Math.round(s.h)} mm</b>, ${s.t.toFixed(1)} mm thick${d.mount === 'bar' ? ' plus the bar' : ''}`;
-  $('#notes').innerHTML = c ? `<div class="note ${c.level}"><span>${esc(c.text)}</span>${FIXES[c.code] ? `<button type="button" data-act="fix" data-code="${c.code}">Fix it</button>` : ''}</div>` : '';
+  $('#size').innerHTML = `<button type="button" data-tab="size" title="Change the size"><b>${Math.round(s.w)} x ${Math.round(s.h)} mm</b></button> ${inches(s.w)} x ${inches(s.h)} in, ${s.t.toFixed(1)} mm thick${d.mount === 'bar' ? ' plus the bar' : ''}`; sizer();
+  $('#notes').innerHTML = c ? `<div class="note ${c.level}"><span>${esc(c.text)}</span>${FIXES[c.code] ? `<button type="button" data-act="fix" data-code="${c.code}">Fix it</button>` : ''}</div>` : old76 ? `<div class="note news"><span>New tags are larger now: ${DEFAULT.w} x ${DEFAULT.h} mm. This one is ${d.w} x ${d.h} mm.</span><button type="button" data-act="larger">Make it larger</button><button type="button" class="quiet" data-act="keep">Keep it</button></div>` : '';
 }
 const contrast = d => (light(d.plate) > 140 ? 'black' : 'white');
+const grown = d => { const k = Math.min(1.25, LIMITS.w[1] / d.w, LIMITS.h[1] / d.h); return { w: Math.round(d.w * k), h: Math.round(d.h * k) }; };
 const FIXES = {
-  small: () => [{ font: 'oswald' }, { size: 'l' }, { iconPos: 'none' }, { size: 'l', font: 'oswald' }, { size: 'l', font: 'oswald', iconPos: 'none' }],
-  thin: () => [{ letters: 'flat' }, { font: 'archivo' }, { size: 'l' }, { size: 'l', font: 'archivo' }, { size: 'l', font: 'archivo', iconPos: 'none' }],
-  glyph: () => [{ font: 'montserrat' }, { font: 'archivo' }, { font: 'rubik' }], team: () => [{ size: 'l' }, { size: 'l', iconPos: 'none' }, { layout: 'banner', size: 'l' }], digits: () => [{ size: 'l' }],
-  magnet: () => [{ magnet: '10x2' }, { magnet: '8x3' }, { size: 'l' }], three: () => [{ count: 2 }], bar: () => [{ size: 'm', shape: 'smooth' }],
+  small: d => [{ font: 'oswald' }, grown(d), { iconPos: 'none' }, { ...grown(d), font: 'oswald' }, { ...grown(d), font: 'oswald', iconPos: 'none' }],
+  thin: d => [{ letters: 'flat' }, { font: 'archivo' }, grown(d), { ...grown(d), font: 'archivo' }, { ...grown(d), font: 'archivo', iconPos: 'none' }],
+  glyph: () => [{ font: 'montserrat' }, { font: 'archivo' }, { font: 'rubik' }], team: d => [grown(d), { ...grown(d), iconPos: 'none' }, { ...grown(d), layout: 'banner' }], digits: d => [grown(d)],
+  magnet: d => [{ magnet: '10x2' }, { magnet: '8x3' }, grown(d)], three: () => [{ count: 2 }], bar: d => [{ w: Math.max(76, d.w), h: Math.max(32, d.h), shape: 'smooth' }],
   twin: d => [{ edge: contrast({ plate: d.text }) }], same: d => [{ text: contrast(d) }],
 };
-const SAY = { font: v => FONTS.find(f => f.id === v).label + ' font', size: v => SIZES[v].label + ' size', iconPos: () => 'no icon', letters: v => LETTERS.find(l => l.id === v).label + ' letters', layout: () => 'a banner for the second line', magnet: v => pretty(v) + ' magnets', count: v => v + ' magnets', shape: () => 'a smooth outline', edge: v => filament(v).label + ' outline', text: v => filament(v).label + ' letters' };
+const SAY = { font: v => FONTS.find(f => f.id === v).label + ' font', w: (v, f) => `a larger tag, ${v} x ${f.h} mm`, iconPos: () => 'no icon', letters: v => LETTERS.find(l => l.id === v).label + ' letters', layout: () => 'a banner for the second line', magnet: v => pretty(v) + ' magnets', count: v => v + ' magnets', shape: () => 'a smooth outline', edge: v => filament(v).label + ' outline', text: v => filament(v).label + ' letters' };
 async function fix(code) {
   const d = design(), all = (x, b) => [clash(x), ...b.checks].filter(Boolean), now = all(d, built).length, p = doc.people[on], n = doc.people.length;
   const lone = n > 1 && !p.own && ['small', 'thin', 'glyph', 'team', 'digits'].includes(code) && plan.checks.filter(c => c.some(x => x.code === code)).length <= n / 2; // one long name should not restyle the crew
   for (const f of FIXES[code](d)) {
     const x = clean({ ...d, ...f }), b = await ask('build', { d: x }), left = all(x, b);
-    if (!left.some(c => c.code === code) && left.length < now) { change(() => { if (lone) p.own = {}; Object.assign(styleOf(), f); }); if (drawer) drawDrawer(); return toast(`Fixed${lone ? ` for ${d.name} only` : ''}: ${list(Object.keys(f).filter(k => f[k] !== d[k]).map(k => SAY[k](f[k])))}.`); }
+    if (!left.some(c => c.code === code) && left.length < now) { change(() => { if (lone) p.own = {}; Object.assign(styleOf(), f); }); if (drawer) drawDrawer(); return toast(`Fixed${lone ? ` for ${d.name} only` : ''}: ${list(Object.keys(f).filter(k => f[k] !== d[k] && SAY[k]).map(k => SAY[k](f[k], f)))}.`); }
   }
   toast(code === 'team' ? 'Shorten the second line and it will print well.' : 'Try a shorter name, or a nickname.');
 }
@@ -117,11 +122,12 @@ function variant(kind, val) { // this tag with one thing changed
   const d = design(), o = { ...d, mount: 'flat', backer: false, build: 'clip', count: 2, magnet: '10x2', fit: 'normal' };
   if (kind === 'theme') { const t = THEMES.find(x => x.id === val); Object.assign(o, Object.fromEntries(Object.keys(LAY).map(k => [k, t[k]])), { theme: val }); }
   else if (kind === 'sets') { const t = THEMES.find(x => x.id === val); for (const k of COLORS) o[k] = t[k]; }
+  else if (kind === 'size') { const s = SIZES.find(x => x.id === val); o.w = s.w; o.h = s.h; }
   else o[kind] = val;
   if (kind === 'iconPos' && !o.icon) o.icon = 'apron'; if (kind === 'layout' && val === 'banner' && !o.team) o.team = 'TEAM'; if (kind === 'layout' && val === 'panel' && o.iconPos === 'none') o.iconPos = 'left';
   return clean(o);
 }
-const CLOSE = { frame: { close: 0.42, spin: -0.42, tilt: 0.46, at: [0.62, 0.5] }, size: null }, wait = ms => new Promise(r => setTimeout(r, ms));
+const CLOSE = { frame: { close: 0.42, spin: -0.42, tilt: 0.46, at: [0.62, 0.5] } }, widest = b => ({ close: SIZES.at(-1).w / b.size.w }), wait = ms => new Promise(r => setTimeout(r, ms));
 let pumping = false;
 async function pump() {
   if (pumping) return; pumping = true;
@@ -129,13 +135,13 @@ async function pump() {
     const all = $$('canvas[data-shot]').filter(c => c.near), el = all.find(c => c.want !== c.done);
     if (!el) { if (await weigh(all)) continue; break; }
     const want = el.want, [kind, val] = el.dataset.shot.split(':'), d = JSON.parse(want);
-    try { const b = await sketch('build', { d }); while (stage.busy()) await wait(60); if (!el.isConnected || el.want !== want) continue; shots.shot(b, d, el, kind === 'size' ? { close: 90 / b.size.w } : CLOSE[kind]); el.classList.add('on'); } catch (e) { console.error(kind, val, e); }
+    try { const b = await sketch('build', { d }); while (stage.busy()) await wait(60); if (!el.isConnected || el.want !== want) continue; shots.shot(b, d, el, kind === 'size' ? widest(b) : CLOSE[kind]); el.classList.add('on'); } catch (e) { console.error(kind, val, e); }
     el.done = want; await wait(0);
   }
   pumping = false;
 }
 async function weigh(all) { // once the pictures are done: what would each choice purge?
-  if (shop.goal !== 'waste') return false; const P = usual(), o = opts(P), rule = JSON.stringify([P.id, o]), el = all.find(c => c.weighed !== c.want + rule && c.parentElement.querySelector('[data-shed]')); if (!el) return false;
+  const P = usual(); if (!P || shop.goal !== 'waste') return false; const o = opts(P), rule = JSON.stringify([P.id, o]), el = all.find(c => c.weighed !== c.want + rule && c.parentElement.querySelector('[data-shed]')); if (!el) return false;
   const key = el.want + rule; el.weighed = key; const d = JSON.parse(el.want);
   try { const { lost, moves } = await sketch('cost', { d, printer: P, opts: o }), t = el.parentElement?.querySelector('[data-shed]'); if (t) t.textContent = `${lost.toFixed(1)} g purged${moves ? `, load ${moves} spool${moves > 1 ? 's' : ''}` : ''}`; } catch (e) { console.error(e); }
   return true;
@@ -146,7 +152,7 @@ function freshen() { document.body.classList.toggle('easy', shop.goal !== 'waste
 let held = null;
 async function pick(el) {
   if (still || held?.el === el || !el.done || el.done !== el.want) return; letGo(); const me = held = { el, want: el.want, at: { ...shots.REST }, to: { ...shots.REST } }, d = JSON.parse(el.done), look = CLOSE[el.dataset.shot.split(':')[0]];
-  const b = await sketch('build', { d }); if (held !== me || el.want !== me.want) { if (held === me) held = null; return; } me.pose = shots.pose(b, d); const extra = look || (el.dataset.shot.startsWith('size') ? { close: 90 / b.size.w } : {}); if (look?.spin) { me.at = { ...me.at, ...look }; me.to = { ...me.at }; me.rest = me.at; }
+  const b = await sketch('build', { d }); if (held !== me || el.want !== me.want) { if (held === me) held = null; return; } me.pose = shots.pose(b, d); const extra = look || (el.dataset.shot.startsWith('size') ? widest(b) : {}); if (look?.spin) { me.at = { ...me.at, ...look }; me.to = { ...me.at }; me.rest = me.at; }
   const turn = () => { const { at, to } = me; if (el.want !== me.want) { me.pose.free(); if (held === me) held = null; return; } at.spin += (to.spin - at.spin) * 0.16; at.tilt += (to.tilt - at.tilt) * 0.16; me.pose.draw(el, { ...extra, spin: at.spin, tilt: at.tilt }); if (me.over && Math.abs(at.spin - to.spin) + Math.abs(at.tilt - to.tilt) < 0.004) { me.pose.free(); return; } requestAnimationFrame(turn); };
   turn();
 }
@@ -159,6 +165,7 @@ document.addEventListener('pointermove', e => {
 // ---------- the deck ----------
 const RAIL = [
   ['looks', 'Looks', '<path d="M3 6.5h8v5H3zM13 6.500h8v5h-8zM3 13.500h8v5H3z"/><path d="M13 13.500h8v5h-8z" fill="currentColor"/>'],
+  ['size', 'Size', '<path d="M3.500 5h17M3.500 2.800v4.400M20.500 2.800v4.400M3.500 10.500h17v10h-17z"/><path d="M7.500 10.500v3.500M12 10.500v5M16.500 10.500v3.500" opacity=".6"/>'],
   ['shape', 'Shape', '<path d="M6.500 6h11L22 12l-4.500 6h-11L2 12z"/><path d="M8 9h8l2.200 3L16 15H8l-2.200-3z" opacity=".55"/>'],
   ['surface', 'Surface', '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M5 14l7-8M8.500 18 18 7M14.500 18l6-7"/>'],
   ['letters', 'Lettering', '<path d="M4 18 9.500 6h1L16 18M6 14h8M18 6v12M16 6h4M16 18h4"/>'],
@@ -185,9 +192,11 @@ const DECKS = {
     return { title: 'Looks', tabs: mine ? [] : COLLECTIONS.map(c => [c.id, c.label]), side: `<button type="button" class="plain" data-act="mine" aria-pressed="${!!mine}">Only my colors</button><button type="button" class="plain" data-act="surprise">Surprise me</button>`,
       body: all.length ? strip(all.map(t => `<button type="button" class="card" data-act="theme" data-id="${t.id}" aria-pressed="${d.theme === t.id}"><canvas data-shot="theme:${t.id}" width="480" height="236"></canvas><span>${esc(t.label)}${shed}</span></button>`).join('')) : `<div class="cards"><p class="empty">No look uses only the ${shop.have.length} color${shop.have.length > 1 ? 's' : ''} you ticked.<br><button type="button" class="link" data-act="spools">Change my colors</button></p></div>` };
   },
-  shape: d => ({ title: 'Shape', tabs: [['shape', 'Outline'], ['size', 'Size'], ['frame', 'Frame'], ['layout', 'Layout'], ['build', 'Build']],
+  size: d => ({ title: 'Size', label: 'Compare with', tabs: COMPARE.map(c => [c.id, c.label]),
+    body: strip(`<div class="card info sizer">${[['w', 'Width'], ['h', 'Height']].map(([k, l]) => `<label>${l}</label><input type="range" data-dim="${k}" min="${LIMITS[k][0]}" max="${LIMITS[k][1]}" aria-label="${l}"><input class="in" type="number" inputmode="numeric" data-dim="${k}" min="${LIMITS[k][0]}" max="${LIMITS[k][1]}" aria-label="${l} in millimeters"><span class="unit">mm<small data-inch="${k}"></small></span>`).join('')}<label class="check"><input type="checkbox" data-check="lock" ${lock ? 'checked' : ''}><span>Keep proportions</span></label><p id="about"></p></div>` + '<i class="divide" aria-hidden="true"></i>' + SIZES.map(s => shot('size', s, SIZES.find(x => x.w === d.w && x.h === d.h)?.id, `${s.w} x ${s.h} mm`)).join(''), 'ruled') }),
+  shape: d => ({ title: 'Shape', tabs: [['shape', 'Outline'], ['frame', 'Frame'], ['layout', 'Layout'], ['build', 'Build']],
     body: page.shape === 'build' ? strip(words('build', 'clip', d.build, 'Clip-in face', 'Frame and name print separately and snap together. Names can be swapped later.', builds(d, true)) + words('build', 'solid', d.build, 'One piece', `Nothing to put together.${d.mount === 'magnets' ? ' The printer pauses so you can drop the magnets in.' : ''}`, builds(d, false)))
-      : page.shape === 'size' ? strip(Object.values(SIZES).map(s => shot('size', s, d.size, d.shape === 'contour' ? 'Follows the name' : `${s.w} x ${s.h} mm`)).join('')) : page.shape === 'frame' ? strip(FRAMES.map(f => shot('frame', f, d.frame, f.note)).join('')) : strip((page.shape === 'layout' ? LAYOUTS : SHAPES).map(s => shot(page.shape, s, d[page.shape])).join('')) }),
+      : page.shape === 'frame' ? strip(FRAMES.map(f => shot('frame', f, d.frame, f.note)).join('')) : strip((page.shape === 'layout' ? LAYOUTS : SHAPES).map(s => shot(page.shape, s, d[page.shape])).join('')) }),
   surface: d => ({ title: 'Surface', tabs: [...new Set(SURFACES.map(s => s.group))].map(g => [g, g]).concat([['trim', 'Edge detail']]), side: page.surface === 'trim' || d.surface === 'none' ? '' : seg('ink', d.ink, [[false, 'Molded in'], [true, 'Second color']]),
     body: strip(page.surface === 'trim' ? TRIMS.map(t => shot('trim', t, d.trim)).join('') : SURFACES.filter(s => s.group === page.surface || s.id === 'none').map(s => shot('surface', s, d.surface, '', d.ink)).join('')) }),
   letters: d => ({ title: 'Lettering', tabs: [['style', 'Style'], ...[...new Set(FONTS.map(f => f.group))].map(g => [g, g])], side: `<label class="check"><input type="checkbox" data-check="upper" ${d.upper ? 'checked' : ''}><span>Capital letters</span></label>`,
@@ -212,7 +221,7 @@ const DECKS = {
     const care = mag ? '<h3>Take care</h3><p>Keep small magnets away from children and pets. Swallowing two is a medical emergency. Anyone with a pacemaker or other implant should use a pin or tape instead.</p>' : d.mount === 'bar' ? '<h3>Take care</h3><p>Anyone with a pacemaker or other implant should use a pin or tape instead.</p>' : '';
     if (!mag) page.magnets = 'mount';
     const body = page.magnets === 'size' ? strip(MAGNETS.map(x => press('magnet', x.id, d.magnet, `${magnetOf(x.d, x.t)}<span>${pretty(x.id)}${x.best ? '<b class="badge">Best pick</b>' : ''}${pullBar(hold(x.d, x.t, d.count))}</span>`, 'card text')).join('') + words('magnet', 'custom', d.magnet, 'Another size', 'Type what you have', magnetOf(d.md, d.mt, true)) + (d.magnet === 'custom' ? info(`<h3>Your magnet, in mm</h3><div class="pair"><label>Diameter<input class="in" data-num="md" type="number" min="4" max="15" step="0.5" value="${d.md}"></label><label>Thickness<input class="in" data-num="mt" type="number" min="1" max="5" step="0.5" value="${d.mt}"></label></div><div id="pull">${pullBar(hold(d.md, d.mt, d.count))}</div>`) : info('<h3>How strong is that?</h3><p>Diameter x thickness. Strength is calculated for N35 magnets through one layer of shirt, not measured. A thick apron holds less. If you are buying some, 10 x 2 mm holds an apron and keeps the tag thin.</p>')))
-      : page.magnets === 'count' ? strip(words('count', 2, d.count, 'Two magnets', 'Enough for shirts, polos and most aprons.', backOf({ ...d, count: 2 })) + words('count', 3, d.count, 'Three magnets', 'For heavy aprons and vests. Needs a Standard or Large tag.', backOf({ ...d, count: 3 })) + divide + words('backer', true, d.backer, 'Print the backer', 'A small bar that sits behind the shirt and holds the other magnets.', backOf(d, 'print')) + words('backer', false, d.backer, 'No backer', 'Only if you already have one. Every backer fits every tag.', backOf(d, 'none')))
+      : page.magnets === 'count' ? strip(words('count', 2, d.count, 'Two magnets', 'Enough for shirts, polos and most aprons.', backOf({ ...d, count: 2 })) + words('count', 3, d.count, 'Three magnets', `For heavy aprons and vests. Needs a tag ${Math.ceil(d.md + 16.5)} mm high or more.`, backOf({ ...d, count: 3 })) + divide + words('backer', true, d.backer, 'Print the backer', 'A small bar that sits behind the shirt and holds the other magnets.', backOf(d, 'print')) + words('backer', false, d.backer, 'No backer', `Only if you already have one. Its magnets have to sit ${built?.spacing || 40} mm apart.`, backOf(d, 'none')))
         : strip(Object.values(MOUNTS).map(x => words('mount', x.id, d.mount, x.label, x.note + '.', backOf({ ...d, mount: x.id }))).join('') + info(buy) + (care ? info(care) : ''));
     return { title: 'Magnets', tabs: mag ? [['mount', 'Type'], ['size', 'Magnet size'], ['count', 'How many']] : [], body };
   },
@@ -224,14 +233,28 @@ function drawDeck(anew) {
   if (anew || key !== drawn) {
     const a = document.activeElement, back = a && el.contains(a) ? (a.id ? '#' + a.id : ['page', 'set', 'have', 'act', 'in'].filter(k => a.dataset[k] !== undefined).map(k => `[data-${k}="${a.dataset[k]}"]` + (a.dataset.val !== undefined ? `[data-val="${a.dataset.val}"]` : ''))[0]) : null, at = drawn.startsWith(tab + page[tab]) ? $('.scroll') && [$('.scroll').scrollLeft, $('.scroll').scrollTop] : null;
     drawn = key; el.classList.toggle('big', tall);
-    el.innerHTML = `<div class="head"><h2>${D.title}${whom}</h2><div class="tabs" role="group" aria-label="${D.title}">${D.tabs.map(([id, l]) => `<button type="button" data-page="${esc(id)}" aria-pressed="${page[tab] === id}">${l}</button>`).join('')}</div><div class="side">${D.side || ''}<button type="button" class="plain fold" data-act="fold">${tall ? 'Show less' : 'Show more'}</button></div></div><div class="reel">${chevron('left')}<div class="scroll" id="scroll">${D.body}</div>${chevron('right')}</div>`;
+    el.innerHTML = `<div class="head"><h2>${D.title}${whom}</h2><div class="tabs" role="group" aria-label="${D.label || D.title}">${D.label ? `<span>${D.label}</span>` : ''}${D.tabs.map(([id, l]) => `<button type="button" data-page="${esc(id)}" aria-pressed="${page[tab] === id}">${l}</button>`).join('')}</div><div class="side">${D.side || ''}${tab === 'size' ? '' : `<button type="button" class="plain fold" data-act="fold">${tall ? 'Show less' : 'Show more'}</button>`}</div></div><div class="reel">${chevron('left')}<div class="scroll" id="scroll">${D.body}</div>${chevron('right')}</div>`;
     $('#scroll').addEventListener('scroll', edges, { passive: true }); sized.disconnect(); sized.observe($('.cards'));
-    if (at) [$('#scroll').scrollLeft, $('#scroll').scrollTop] = at; else { const p = $('#scroll [aria-pressed="true"]'); if (p) p.scrollIntoView({ block: 'nearest', inline: 'center' }); $('.tabs [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }
+    if (at) [$('#scroll').scrollLeft, $('#scroll').scrollTop] = at; else { const p = $('#scroll [aria-pressed="true"]'); if (p && tab !== 'size') p.scrollIntoView({ block: 'nearest', inline: 'center' }); $('.tabs [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }
     if (back) el.querySelector(back)?.focus({ preventScroll: true });
   } else { // same options, only the choice moved
     const t = document.createElement('template'); t.innerHTML = D.body + (D.side || ''); const fromNew = [...t.content.querySelectorAll('[aria-pressed]')], live = [...$('#scroll').querySelectorAll('[aria-pressed]'), ...$('.side').querySelectorAll('[aria-pressed]:not(.fold)')]; live.forEach((b, i) => b.setAttribute('aria-pressed', fromNew[i]?.getAttribute('aria-pressed') ?? 'false'));
   }
-  aim(); edges(); freshen();
+  aim(); edges(); freshen(); sizer();
+}
+// The size card. Its numbers are filled in place, so a slider is never redrawn while it moves.
+let lock = true, grip = null;
+const inches = mm => (mm / 25.4).toFixed(1);
+function sizer() {
+  if (tab !== 'size' || !$('.sizer')) return; const d = design(), s = built?.size;
+  for (const el of $$('.sizer [data-dim]')) { if (el.type === 'range' || el !== document.activeElement) el.value = d[el.dataset.dim]; if (el.type === 'range') { const { min, max } = el; el.style.setProperty('--at', (d[el.dataset.dim] - min) / (max - min)); } }
+  for (const el of $$('.sizer [data-inch]')) el.textContent = inches(d[el.dataset.inch]) + ' in';
+  $('#about').textContent = d.shape === 'contour' && s ? `The outline follows the name: ${Math.round(s.w)} x ${Math.round(s.h)} mm.` : plan?.P ? `${totals(plan).used.toFixed(0)} g of plastic` : '';
+}
+function resize(k, v) { // measured from where the change began, so nothing is lost to rounding on the way
+  const d = design(); if (!grip || grip.k !== k || grip.lock !== lock || grip.now.w !== d.w || grip.now.h !== d.h) grip = { k, lock, from: { w: d.w, h: d.h } };
+  const { from } = grip, other = k === 'w' ? 'h' : 'w', c = clean({ ...d, ...from, [k]: v, ...(lock ? { [other]: from[other] * v / from[k] } : {}) }); grip.now = c; old76 = false; if (c.w === d.w && c.h === d.h) return sizer();
+  change(() => { Object.assign(styleOf(), { w: c.w, h: c.h }); }, 'size'); if (d.shape !== 'contour') stage.stretch(c.w, c.h);
 }
 const aim = () => $$('.reticle').forEach(r => mark(r, r.parentElement.querySelectorAll('[aria-pressed="true"]')[r.dataset.nth || 0]));
 function mark(r, p) { r.classList.toggle('on', !!p); if (p) { r.style.width = p.offsetWidth + 'px'; r.style.height = p.offsetHeight + 'px'; r.style.transform = `translate(${p.offsetLeft}px, ${p.offsetTop}px)`; } }
@@ -259,17 +282,19 @@ function frame() { // how much of the room the deck and the drawer cover
   const free = $('.room').clientWidth - side; $('.room').classList.toggle('tight', !phone() && free < 900); $('.room').classList.toggle('slim', !phone() && free < 660); stage.inset(phone() ? 50 : 14, deck + (phone() ? 40 : side ? 96 : 46), side);
 }
 const lit = v => $('.room').classList.toggle('lit', !['front', 'back'].includes(v)); // dark parts laid flat need a lighter room behind them
-function look(v) { view = v; const bed = v === 'bed' && bedReady(), as = v === 'bed' && !bed ? 'front' : v; lit(as); if (bed) stage.bed(plan, plan.P.bed); else stage.go(as); mark3d(); }
+function look(v) { view = v; const bed = v === 'bed' && bedReady(), as = v === 'bed' && !bed ? 'front' : v === 'scale' && page.size === 'worn' ? 'worn' : v; if (v === 'scale') stage.compare(page.size); lit(as); if (bed) stage.bed(plan, plan.P.bed); else stage.go(as); mark3d(); }
 const mark3d = () => { const b = $('#views [data-view="bed"]'); $$('#views button').forEach(x => x.setAttribute('aria-pressed', x.dataset.view === (view === 'bed' && !b ? 'front' : view))); };
 function open(id) {
   if (id === 'print') return openDrawer('print'); if (drawer === 'print') closeDrawer(true);
   tab = id; if (id === 'letters' && page.letters !== 'style') page.letters = FONTS.find(f => f.id === design().font).group; if (id === 'icon') { find = ''; page.icon = icons.find(i => i.id === design().icon)?.group || 'Crew'; } if (id === 'surface' && page.surface !== 'trim') page.surface = SURFACES.find(s => s.id === design().surface)?.group || page.surface; if (id === 'looks') page.looks = THEMES.find(t => t.id === design().theme)?.group || page.looks;
-  sync(); look(id === 'magnets' ? 'apart' : 'front');
+  sync(); look(home());
 }
+
+const home = () => ({ magnets: 'apart', size: 'scale' })[tab] || 'front'; // the view that suits what is being changed
 
 // ---------- drawer: crew list and printing ----------
 function openDrawer(id) { const top = drawer === id ? $('.page')?.scrollTop : 0; drawer = id; $('#drawer').hidden = false; drawDrawer(); $('.page').scrollTop = top || 0; sync(); if (id === 'print') { look('bed'); if (!plan || !plan.plates[0].items[0].parts) replan(); else if (!found) advise(planRun); } }
-function closeDrawer(quiet) { const was = drawer; drawer = ''; $('#drawer').hidden = true; spot = null; $('#views [data-view="bed"]')?.remove(); if (was === 'print') look(tab === 'magnets' ? 'apart' : 'front'); if (!quiet) sync(); }
+function closeDrawer(quiet) { const was = drawer; drawer = ''; $('#drawer').hidden = true; spot = null; $('#views [data-view="bed"]')?.remove(); if (was === 'print') look(home()); if (!quiet) sync(); }
 const drawDrawer = () => { bedTab(); const el = $('#drawer'), a = document.activeElement, back = el.contains(a) && (a.id ? '#' + a.id : a.dataset.shop ? `[data-shop="${a.dataset.shop}"][data-val="${a.dataset.val}"]` : a.dataset.i && a.dataset.in ? `[data-in="${a.dataset.in}"][data-i="${a.dataset.i}"]` : null), typed = $('#paste')?.value, top = $('.page')?.scrollTop; const [body, foot] = drawer === 'crew' ? crewPage() : printPage(); el.innerHTML = `<button type="button" class="tool close" data-act="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="page">${body}</div><footer class="next">${foot}</footer>`; if (typed && $('#paste')) $('#paste').value = typed; if (top) $('.page').scrollTop = top; if (back) el.querySelector(back)?.focus({ preventScroll: true }); };
 
 function crewPage() {
@@ -393,6 +418,7 @@ const step = by => { on = (on + by + doc.people.length) % doc.people.length; $('
 const acts = {
   async link() { const url = shareUrl(); if (navigator.share && phone()) { try { await navigator.share({ title: 'CrewTag', url }); } catch { /* closed */ } return; } try { await navigator.clipboard.writeText(url); toast('Link copied. It opens this exact design.'); } catch { const i = document.createElement('textarea'); i.value = url; document.body.append(i); i.select(); document.execCommand('copy'); i.remove(); toast('Link copied.'); } },
   undo: () => { $('#who').dataset.n = ''; travel(past, next); }, redo: () => { $('#who').dataset.n = ''; travel(next, past); },
+  larger() { old76 = false; change(() => { for (const s of [doc.look, ...doc.people.map(p => p.own).filter(Boolean)]) if (s === doc.look || s.w) Object.assign(s, { w: DEFAULT.w, h: DEFAULT.h }); }); look('scale'); }, keep() { old76 = false; after(); },
   fix: b => fix(b.dataset.code), theme: b => { const t = THEMES.find(x => x.id === b.dataset.id); change(() => Object.assign(styleOf(), Object.fromEntries(STYLE.map(k => [k, t[k]])))); }, surprise,
   mine() { if (!shop.have.length) return acts.spools(); shop.mine = !shop.mine; keepShop(); drawDeck(); },
   spools() { page.color = 'have'; open('color'); }, fold() { big[tab] = !big[tab]; sync(); }, close: () => closeDrawer(),
@@ -411,14 +437,14 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const s = b.dataset;
   if (s.view) return look(s.view);
   if (s.tab) { if (drawer === 'crew') closeDrawer(true); return open(s.tab); }
-  if (s.page) { page[tab] = s.page; return sync(); }
+  if (s.page) { page[tab] = s.page; sync(); return tab === 'size' ? look('scale') : undefined; }
   if (s.roll) return $('#scroll').scrollBy({ left: s.roll * $('#scroll').clientWidth * 0.7, behavior: still ? 'auto' : 'smooth' });
   if (s.act) return acts[s.act]?.(b);
   if (s.have) { shop.have = shop.have.includes(s.have) ? shop.have.filter(x => x !== s.have) : [...shop.have, s.have]; keepShop(); return drawDeck(); }
   if (s.shop) { shop[s.shop] = ['who', 'goal'].includes(s.shop) ? s.val : s.val === 'true'; spot = null; if (s.shop === 'petg') keepShop(); else reshop(); return drawDrawer(); }
   if (s.set) {
     const k = s.set; change(() => {
-      const o = styleOf(), v = s.val, bare = design().iconPos === 'none'; if (k === 'sets') { const t = THEMES.find(x => x.id === v); for (const c of COLORS) o[c] = t[c]; return; }
+      const o = styleOf(), v = s.val, bare = design().iconPos === 'none'; if (k === 'size') { old76 = false; const { w, h } = SIZES.find(x => x.id === v); return Object.assign(o, { w, h }); } if (k === 'sets') { const t = THEMES.find(x => x.id === v); for (const c of COLORS) o[c] = t[c]; return; }
       o[k] = k === 'count' ? +v : ['ink', 'backer'].includes(k) ? v === 'true' : v;
       if (bare && (k === 'icon' || k === 'layout' && v === 'panel')) o.iconPos = 'left';
       if (k === 'magnet' && v === 'custom') { const d = design(); o.md = d.md; o.mt = d.mt; }
@@ -429,10 +455,13 @@ document.addEventListener('input', e => {
   const t = e.target, s = t.dataset;
   if (s.in) { const i = s.i ? +s.i : on; change(() => { doc.people[i][s.in] = t.value; on = i; }, s.in + i); if (!s.i && drawer === 'crew') { const r = $(`#drawer [data-in="${s.in}"][data-i="${i}"]`); if (r) r.value = t.value; } return; }
   if (s.num) { const v = parseFloat(t.value); if (v > 0) { change(() => { styleOf()[s.num] = v; }, s.num); const d = design(); if ($('#pull')) $('#pull').innerHTML = pullBar(hold(d.md, d.mt, d.count)); } return; }
+  if (s.dim) { const v = +t.value, [a, b] = LIMITS[s.dim]; if (v >= a && v <= b) resize(s.dim, v); return; } // a number still being typed waits until it makes sense
   if (t.id === 'find') { find = t.value; drawDeck(true); const f = $('#find'); f.focus(); f.setSelectionRange(find.length, find.length); }
 });
 document.addEventListener('change', e => {
   const t = e.target, s = t.dataset;
+  if (s.check === 'lock') { lock = t.checked; return; }
+  if (s.dim) { const v = parseFloat(t.value); if (v > 0) resize(s.dim, Math.min(LIMITS[s.dim][1], Math.max(LIMITS[s.dim][0], v))); t.value = design()[s.dim]; return; }
   if (s.check) return change(() => { styleOf()[s.check] = t.checked; });
   if (s.flag) { shop[s.flag] = t.checked; spot = null; drawDrawer(); return reshop(); }
   if (t.id === 'printer') { shop.printer = t.value; spot = null; drawDrawer(); reshop(); }
@@ -449,12 +478,13 @@ const t0 = t => t.dataset?.in && !t.dataset.i;
 $('#deck').addEventListener('wheel', e => { const s = e.target.closest?.('.scroll'); if (s && !s.closest('.big') && Math.abs(e.deltaY) > Math.abs(e.deltaX) && s.scrollWidth > s.clientWidth && !e.target.closest('.info')) { e.preventDefault(); s.scrollLeft += e.deltaY; } }, { passive: false });
 addEventListener('resize', () => { drawn = ''; sync(); });
 addEventListener('hashchange', () => { const m = location.hash.match(/^#d=([\w-]+)/); if (m && m[1] !== pack(doc)) load(m[1]); });
-function load(code) { try { doc = unpack(code); on = 0; $('#who').dataset.n = ''; return true; } catch { toast('That link is not complete, so this is a fresh start.'); return false; } finally { if (printers.length) { sync(); preview(); } } }
+const take = code => { const { before, ...d } = unpack(code); doc = d; old76 = before; };
+function load(code) { try { take(code); on = 0; $('#who').dataset.n = ''; return true; } catch { toast('That link is not complete, so this is a fresh start.'); return false; } finally { if (printers.length) { sync(); preview(); } } }
 
 // ---------- start ----------
 try { const s = JSON.parse(store.get('shop') || 'null'); if (s) shop = { printer: String(s.printer || ''), ams: s.ams !== false, outside: s.outside !== false, spots: [0, 1, 2, 3, 4].map(i => { const f = Array.isArray(s.spots) ? s.spots[i] : i === 4 ? s.spool : ''; return FILAMENTS.some(x => x.id === f) ? f : ''; }), goal: GOALS.some(g => g[0] === s.goal) ? s.goal : 'waste', who: s.who === 'other' ? 'other' : 'me', petg: s.petg === true, have: (Array.isArray(s.have) ? s.have : []).filter(x => FILAMENTS.some(f => f.id === x)), mine: s.mine === true }; } catch { /* start clean */ }
 const given = location.hash.match(/^#d=([\w-]+)/)?.[1], saved = store.get('last');
-if (!(given && load(given)) && saved) { try { doc = unpack(saved); } catch { /* start clean */ } }
+if (!(given && load(given)) && saved) { try { take(saved); } catch { /* start clean */ } }
 const base = new URL('../data/', import.meta.url);
 [icons, printers] = await Promise.all(['icons.json', 'printers/index.json'].map(async p => (await fetch(new URL(p, base))).json()));
 $('#rail').innerHTML = '<i class="mark-on" aria-hidden="true"></i>' + RAIL.map(([id, label, svg]) => `<button type="button" data-tab="${id}">${svg}${label}</button>`).join('');

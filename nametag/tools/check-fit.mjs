@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 import Module from '../vendor/manifold.js'; import * as opentype from '../vendor/opentype.min.mjs';
 import { createEngine } from '../engine/geometry.js';
-import { DEFAULT, MECH, SHAPES, SIZES, FRAMES, LETTERS, SURFACES, TRIMS, FONTS, MAGNETS, THEMES, frameById, clean } from '../engine/catalog.js';
+import { DEFAULT, MECH, SHAPES, SIZES, FRAMES, LETTERS, SURFACES, TRIMS, FONTS, MAGNETS, THEMES, LIMITS, clean } from '../engine/catalog.js';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const engine = await createEngine({ Module, parseFont: b => opentype.parse(b), icons: JSON.parse(fs.readFileSync(path.join(root, 'data/icons.json'))), surfaces: JSON.parse(fs.readFileSync(path.join(root, 'data/surfaces.json'))),
   loadFont: f => { const b = fs.readFileSync(path.join(root, 'data/fonts', f.file)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); } });
@@ -17,18 +17,19 @@ function inAir(m, z0, z1) {
   for (let z = z0 + 0.3; z < z1; z += 0.2) { const here = m.slice(z); a = Math.max(a, here.subtract(below.offset(0.24, 'Round', 2, 32)).offset(-0.3, 'Round', 2, 32).offset(0.3, 'Round', 2, 32).area()); below = here; }
   return a;
 }
-const bow = (m, s, L) => { const R = (L * L / 4 + s * s) / (2 * s); return m.refineToLength(4).warp(v => { const t = v[0] / R, r = R + v[2] - MECH.plate / 2; v[2] = r * Math.cos(t) - R; v[0] = r * Math.sin(t); }); };
+const bow = (m, s, L, plate) => { const R = (L * L / 4 + s * s) / (2 * s); return m.refineToLength(4).warp(v => { const t = v[0] / R, r = R + v[2] - plate / 2; v[2] = r * Math.cos(t) - R; v[0] = r * Math.sin(t); }); };
 
 const cases = [];
 for (const { id, label, group, ...look } of THEMES) cases.push({ ...look, note: 'look ' + id });
-for (const { id: shape } of SHAPES) for (const size of Object.keys(SIZES)) cases.push({ shape, size });
+for (const { id: shape } of SHAPES) for (const { w, h } of SIZES) cases.push({ shape, w, h });
+for (const w of [LIMITS.w[0], 95, 96, 118, LIMITS.w[1]]) for (const h of [LIMITS.h[0], 36, LIMITS.h[1]]) cases.push({ w, h }, { w, h, surface: 'stars', letters: 'flat', team: '' });
 for (const { id: frame } of FRAMES) for (const shape of ['smooth', 'deco', 'gear', 'hex']) cases.push({ frame, shape, fit: 'snug' });
 for (const { id: letters } of LETTERS) for (const layout of ['classic', 'panel', 'banner']) cases.push({ letters, layout, team: 'PRO DESK' });
-for (const { id: surface } of SURFACES) cases.push({ surface, ink: true, size: 'l' }, { surface, letters: 'bevel', size: 's', team: '' });
+for (const { id: surface } of SURFACES) cases.push({ surface, ink: true }, { surface, letters: 'bevel', w: 70, h: 24, team: '' });
 for (const { id: trim } of TRIMS) cases.push({ trim, shape: 'crest' });
 for (const m of MAGNETS) cases.push({ magnet: m.id });
 for (const f of FONTS) cases.push({ font: f.id, name: 'Jordan', upper: false });
-cases.push({ count: 3 }, { mount: 'bar' }, { mount: 'flat' }, { letters: 'inlay', accent: 'black' }, { build: 'solid' }, { build: 'solid', shape: 'contour' }, { build: 'solid', surface: 'hex', letters: 'block' }, { fit: 'loose' }, { num: '0121', size: 'l' }, { shape: 'contour', name: 'Maximiliano' }, { shape: 'contour', name: 'Al', team: '', iconPos: 'none' });
+cases.push({ count: 3 }, { mount: 'bar' }, { mount: 'flat' }, { letters: 'inlay', accent: 'black' }, { build: 'solid' }, { build: 'solid', shape: 'contour' }, { build: 'solid', surface: 'hex', letters: 'block' }, { fit: 'loose' }, { num: '0121' }, { shape: 'contour', name: 'Maximiliano' }, { shape: 'contour', name: 'Al', team: '', iconPos: 'none' });
 
 const [si, sn] = (process.argv.find(a => /^\d+\/\d+$/.test(a)) || '1/1').split('/').map(Number); // run a share of the designs, e.g. 1/4
 const mine = cases.filter((_, i) => i % sn === si - 1);
@@ -50,9 +51,9 @@ for (const c of mine) {
   // 3. held even when pushed fully to one side
   for (const s of [-1, 1]) { const q = base.intersect(face.translate([s * 0.29, 0, MECH.pad + 0.6])); say(q.volume() > 0.1, name, 'slips out at one end'); }
   // 4. can be clipped in: find the smallest bow that passes the lips
-  let need = null; const L = r.size.w - 2 * frameById(d.shape === 'contour' ? 'slim' : d.frame).rim;
-  for (let s = 2; s <= 9 && need === null; s += 0.5) { const b = bow(face.translate([0, 0, -z.floor]), s, L), drop = -b.boundingBox().min[2]; let ok = true; for (let h = 2.6; h >= -0.0; h -= 0.2) if (base.intersect(b.translate([0, 0, z.floor + drop + h])).volume() > 1) { ok = false; break; } if (ok) need = s; }
-  const strain = need ? 100 * (MECH.plate / 2) / ((L * L / 4 + need * need) / (2 * need)) : 99;
+  let need = null; const L = r.open;
+  for (let s = 2; s <= 14 && need === null; s += 0.5) { const b = bow(face.translate([0, 0, -z.floor]), s, L, r.plate), drop = -b.boundingBox().min[2]; let ok = true; for (let h = 2.6; h >= -0.0; h -= 0.2) if (base.intersect(b.translate([0, 0, z.floor + drop + h])).volume() > 1) { ok = false; break; } if (ok) need = s; }
+  const strain = need ? 100 * (r.plate / 2) / ((L * L / 4 + need * need) / (2 * need)) : 99;
   say(need !== null && strain < 1.5, name, `needs a ${need} mm bow, ${strain.toFixed(2)}% strain`);
   // 5. prints without supports
   const flush = d.letters === 'inlay', f2 = flush ? face.rotate([180, 0, 0]) : face, fb = f2.boundingBox();
