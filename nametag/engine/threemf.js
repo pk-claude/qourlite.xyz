@@ -17,7 +17,7 @@ function meshXml(id, p, u) {
 
 // Settings we change on top of Bambu's own "0.20mm Standard".
 function tune(plan) {
-  return { wall_generator: 'arachne', brim_type: 'no_brim', enable_prime_tower: plan.tower ? '1' : '0' };
+  return { wall_generator: 'arachne', brim_type: 'no_brim', enable_prime_tower: plan.tower ? '1' : '0', print_sequence: plan.oneByOne ? 'by object' : 'by layer' };
 }
 
 function projectSettings(tpl, printer, plan) {
@@ -41,7 +41,9 @@ function projectSettings(tpl, printer, plan) {
   return s;
 }
 
-export async function makeProject(plan, tpl, { title = 'CrewTag' } = {}) {
+// petg = the settings that differ from PLA on this printer, or nothing.
+export async function makeProject(plan, pla, { title = 'CrewTag', petg } = {}) {
+  const tpl = petg ? { ...pla, ...petg } : pla;
   const printer = plan.printer, [bw, bd] = printer.bed, files = [], map = plan.map.join(' ');
   const n = plan.plates.length, r = Math.sqrt(n), cols = r > Math.round(r) ? Math.round(r) + 1 : Math.round(r);
   const objs = [], items = [], cfg = [], plateXml = [], rels = []; let id = 0, ident = 100;

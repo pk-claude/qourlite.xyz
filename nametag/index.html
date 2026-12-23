@@ -5,37 +5,38 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CrewTag: make a clip-in name tag</title>
 <meta name="description" content="Type a name, pick a look, download a file that is ready to 3D print. Low-waste, clip-in magnetic name tags.">
-<meta name="theme-color" content="#d6dadb">
+<meta name="theme-color" content="#0d1012">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect y='7' width='32' height='18' rx='5' fill='%23191b1d'/%3E%3Crect x='3' y='10' width='26' height='12' rx='3' fill='%23ff6a13'/%3E%3Cpath d='M8 16h16' stroke='%23fff' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preload" href="app/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app/style.css">
 </head>
 <body>
-<section class="stage" aria-label="Your tag in 3D">
-  <header class="top">
-    <h1 class="mark"><span>CrewTag</span></h1>
-    <div class="top-actions">
-      <button type="button" class="ghost" data-act="link">Copy link</button>
-      <button type="button" class="ghost" data-act="reset">Start over</button>
-    </div>
-  </header>
+<header class="bar">
+  <h1 class="mark">Crew<b>Tag</b></h1>
+  <div class="who" id="who"></div>
+  <div class="tools">
+    <button type="button" class="tool" data-act="undo" id="undo" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 4.5 9.5 9 14M5 9.5h9a5.5 5.5 0 0 1 0 11h-3"/></svg></button>
+    <button type="button" class="tool" data-act="redo" id="redo" aria-label="Redo" title="Redo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l4.5 4.5L15 14M19 9.5h-9a5.5 5.5 0 0 0 0 11h3"/></svg></button>
+    <button type="button" class="tool" data-act="link" aria-label="Copy link to this design" title="Copy link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1.2 1.2M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/></svg></button>
+    <button type="button" class="go" data-tab="print">Print it</button>
+  </div>
+</header>
+<nav class="rail" id="rail" aria-label="What to change"></nav>
+<main class="room">
   <canvas id="view" tabindex="0" role="img" aria-label="3D preview of your tag. Drag or use the arrow keys to turn it."></canvas>
-  <div class="stage-foot">
-    <div class="seg views" id="views" role="group" aria-label="View">
+  <div class="notes" id="notes" role="status" aria-live="polite"></div>
+  <div class="foot" id="foot">
+    <p class="spec" id="size"></p>
+    <div class="seg" id="views" role="group" aria-label="View">
       <button type="button" data-view="front" aria-pressed="true">Front</button>
       <button type="button" data-view="apart" aria-pressed="false">Taken apart</button>
       <button type="button" data-view="back" aria-pressed="false">Back</button>
     </div>
-    <p class="size" id="size"></p>
+    <p class="spec" id="cost"></p>
   </div>
-  <div class="notes" id="notes" role="status" aria-live="polite"></div>
-</section>
-
-<main class="panel">
-  <nav class="steps" aria-label="Steps" id="steps"></nav>
-  <div class="body" id="body"></div>
-  <footer class="next" id="next"></footer>
+  <section class="deck" id="deck" aria-label="Options"></section>
 </main>
+<aside class="drawer" id="drawer" aria-label="Details" hidden></aside>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <noscript><p style="padding:24px">This page needs JavaScript to build your tag.</p></noscript>
 <script type="module" src="app/app.js"></script>
