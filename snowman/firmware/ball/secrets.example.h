@@ -1,4 +1,4 @@
-// Copy this file to secrets.h (same folder) and fill in the four values.
+// Copy this file to secrets.h (same folder) and fill in your values.
 // secrets.h stays on your computer: it is listed in .gitignore and must never be committed.
 #pragma once
 #define WIFI_SSID    "PhoneHotspotName"   // your phone's hotspot (WPA2 Personal)
