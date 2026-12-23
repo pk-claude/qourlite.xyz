@@ -1,0 +1,34 @@
+# Compiles the Talking Ball's two boards and runs the logic test, so that a broken change shows up before it is flashed.
+name: Talking Ball firmware
+on:
+  pull_request:
+    paths: ['snowman/firmware/**', '.github/workflows/talking-ball.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: snowman/firmware
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lights and radio link
+        run: g++ -std=c++17 -Wall -o /tmp/t test/test.cpp && /tmp/t
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install the ESP32 boards and libraries
+        run: |
+          arduino-cli config init
+          arduino-cli config set network.connection_timeout 600s
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli lib install "Adafruit NeoPixel" "ArduinoJson" "Adafruit MAX1704X"
+      - name: Stand
+        run: |
+          cp stand/secrets.example.h stand/secrets.h
+          arduino-cli compile --warnings default --fqbn esp32:esp32:adafruit_feather_esp32s3 stand
+      - name: Ball
+        run: |
+          cp ball/secrets.example.h ball/secrets.h
+          arduino-cli compile --warnings default --fqbn esp32:esp32:adafruit_feather_esp32s3_tft ball
