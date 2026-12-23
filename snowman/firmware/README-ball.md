@@ -7,7 +7,7 @@ the CyberBrick board in the ball and its remote do that, and they need no code.
     you -> stand (mic) -> qourlite.xyz/api/snowman?do=ask&bot=ball -> stand -> radio -> ball
                                                     ball -> ?do=say&bot=ball -> speaker
 
-**Status: the logic is tested on a computer (see the end). It has not run on the real boards yet.**
+**Status: the code compiles for both boards and the logic is tested on a computer (see the end). It has not run on the real boards yet.**
 
 ## Stand wiring (Adafruit ESP32-S3 Feather, 5477)
 | From | To |
