@@ -26,7 +26,11 @@ int main() {
   }
   CHECK(lightAt(LISTEN, COLLAR, 0.5f, 0, 1, 0).g > lightAt(LISTEN, COLLAR, 0.5f, 0, 0, 0).g);  // louder reaches the back
   int lit = 0;
-  for (int i = 0; i < 9; i++) lit += lightAt(THINK, COLLAR, i / 9.0f, 0, 0, 5).r == ORANGE.r;
+  for (int i = 0; i < 9; i++) {
+    bool on = lightAt(THINK, COLLAR, (i + 0.5f) / 9, 0, 0, 5).r == ORANGE.r;
+    CHECK(on == (abs(i - 4) <= 2));  // five marks: the back one and two on each side
+    lit += on;
+  }
   CHECK(lit == 5);
 
   // Radio: a two-part answer survives loss, repeats and the wrong order, and is delivered once.

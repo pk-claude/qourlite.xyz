@@ -23,9 +23,14 @@ the CyberBrick board in the ball and its remote do that, and they need no code.
 | LED strip 5V and GND, ULN2003 5V and GND | 5 V and GND of the USB-C breakout, not the Feather |
 | Feather USB and GND | the same 5 V and GND |
 
-All grounds must meet. The strip is one chain: dial ring, front slits, neck, then under the hull. Count the LEDs you
-fitted and put the numbers in `STRIPS` and `LED_TOTAL`. Start each ring at the front so that the patterns stay
-symmetric. The code dims the strip so that it stays under about 0.9 A; use a 5 V supply of 2 A or more.
+All grounds must meet. The strip is one chain: dial ring, front slits, neck, then under the hull (about 1.4 m in all).
+Start each ring at the back and run it clockwise, seen from above, with the arrows on the strip pointing the same way.
+Count the LEDs you fitted and put the numbers in `STRIPS` and `LED_TOTAL`. Recommended: a 330 to 470 ohm resistor in the
+data wire, close to the strip, and a 1000 uF capacitor across the strip's 5V and GND.
+
+The code dims the strip so that it stays under about 0.9 A; use a 5 V supply of 2 A or more.
+**Never plug in the Feather's own USB socket and the stand's USB-C inlet at the same time**: flash the board first, or
+unplug the inlet.
 
 ## Ball wiring (Adafruit ESP32-S3 TFT Feather 5483, or 5477: same pins)
 | From | To |

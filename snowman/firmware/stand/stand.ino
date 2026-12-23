@@ -24,9 +24,10 @@ const int PIN_MIC_DAT = 10;                  // D10  mic DAT
 const int PIN_DIAL[4] = {11, 12, 13, 15};    // D11 D12 D13 A3 -> ULN2003 IN1..IN4
 
 // Lights: one chain, in this order. Count the LEDs you really fitted and change the numbers.
+// Every ring starts at the back, where the wires come up, and runs clockwise seen from above.
 struct Strip { Zone zone; int count; };
-const Strip STRIPS[] = {{COLLAR, 48}, {SLITS, 40}, {NECK, 24}, {BASE, 110}};
-const int LED_TOTAL = 48 + 40 + 24 + 110;
+const Strip STRIPS[] = {{COLLAR, 48}, {SLITS, 40}, {NECK, 30}, {BASE, 94}};
+const int LED_TOTAL = 48 + 40 + 30 + 94;
 const int LED_MILLIAMPS = 900;               // the strip is dimmed so that it never draws more than about this
 
 // Dial: 28BYJ-48 (4076 half steps a turn), 10 teeth driving 58, 27 glyphs on the ring
@@ -95,7 +96,7 @@ void lightTask(void *) {
     int n = 0;
     for (const Strip &s : STRIPS)
       for (int i = 0; i < s.count; i++, n++) {
-        RGB c = lightAt(mode, s.zone, (i + 0.5f) / s.count, t, shown, locks);
+        RGB c = lightAt(mode, s.zone, wrap01(0.5f + (i + 0.5f) / s.count), t, shown, locks);
         px[n][0] = gammaByte(c.r); px[n][1] = gammaByte(c.g); px[n][2] = gammaByte(c.b);
         sum += px[n][0] + px[n][1] + px[n][2];
       }

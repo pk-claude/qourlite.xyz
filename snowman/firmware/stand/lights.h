@@ -2,6 +2,7 @@
 // No hardware in here, so the same maths runs on the stand, in the test and in the showcase app's playground.
 #pragma once
 #include <math.h>
+#include <stdlib.h>
 #include "link.h"
 
 enum Zone : uint8_t { COLLAR, SLITS, NECK, BASE };  // dial ring, front slits, neck, under the hull
@@ -21,9 +22,10 @@ inline float comet(float p, float head, float tail) { float d = wrap01(head - p)
 // t: seconds. level: loudness 0..1 (your voice in LISTEN, the ball's voice in TALK). locks: orange marks lit so far.
 inline RGB lightAt(Mode mode, Zone zone, float p, float t, float level, int locks) {
   float front = 2 * fabsf(wrap01(p + 0.5f) - 0.5f);  // 0 at the front, 1 at the back, same left and right
-  if (zone == COLLAR && locks > 0) {                 // nine marks round the dial, lit one by one
-    float k = p * 9; int mark = (int)(k + 0.5f) % 9;
-    if (fabsf(k - floorf(k + 0.5f)) < 0.16f && mark < locks) return ORANGE;
+  if (zone == COLLAR && locks > 0) {                 // nine marks, one under each chevron
+    int mark = (int)(p * 9);                         // 4 is at the back, 0 and 8 are at the front
+    int order = mark == 4 ? 0 : 2 * abs(mark - 4) - (mark > 4);  // back first, then left and right in turn
+    if (fabsf(p * 9 - mark - 0.5f) < 0.16f && order < locks) return ORANGE;
   }
   switch (mode) {
     case BOOT:   return dim(CYAN, 0.05f + 0.7f * comet(p, t * 0.4f, 0.25f));
