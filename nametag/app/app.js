@@ -1,6 +1,7 @@
 import { SIZES, SHAPES, FRAMES, LETTERS, SURFACES, TRIMS, LAYOUTS, FONTS, FILAMENTS, COLLECTIONS, THEMES, STYLE, MOUNTS, MAGNETS, DEFAULT, filament, clean, hold } from '../engine/catalog.js';
 import { createStage } from './stage.js';
 import { createShots } from './view.js';
+import { backOf, magnetOf, builds } from './sketch.js';
 import { esc, list, spool, GOALS, score, line, rack, tradeoff, plan as planHtml, ideas, tips, totals } from './print.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -23,16 +24,19 @@ let doc = fresh(), on = 0, tab = 'looks', drawer = '', view = 'front', built = n
 const page = { looks: 'orange', shape: 'shape', surface: 'Metal and tech', letters: 'style', icon: 'Crew', color: 'sets', magnets: 'mount' }, big = { looks: true };
 let shop = { printer: '', ams: true, outside: true, spots: ['', '', '', '', ''], goal: 'waste', who: 'me', petg: false, have: [], mine: false };
 const keepShop = () => store.set('shop', JSON.stringify(shop));
+// own = what is different about one person: a whole look of their own, or only the change that made a long name fit.
 const design = (i = on, from = doc) => clean({ ...from.look, ...from.people[i], ...(from.people[i].own || {}) });
 const styleOf = () => doc.people[on].own || doc.look; // where a change of look is stored
+const whole = o => LOOK.every(k => o[k] !== undefined), worn = () => ({ ...doc.look, ...doc.people[on].own }), apart = () => doc.people.filter(p => p.own && whole(p.own)).length;
 
-const pack = d => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ p: d.people.map(p => [p.name, p.team, p.num, ...(p.own ? [diff(p.own)] : [])]), l: diff(d.look) })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const pack = d => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ p: d.people.map(p => [p.name, p.team, p.num, ...(!p.own ? [] : whole(p.own) ? [diff(p.own)] : [p.own, 1])]), l: diff(d.look) })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 function unpack(code) {
   const j = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
   const style = o => { const c = clean({ ...DEFAULT, ...o }); return Object.fromEntries(LOOK.map(k => [k, c[k]])); };
-  const people = (Array.isArray(j.p) ? j.p : []).slice(0, 60).filter(Array.isArray).map(([name, team, num, own]) => { const c = clean({ name, team: team ?? '', num: num ?? '' }); return { name: typeof name === 'string' ? c.name : '', team: c.team, num: c.num, ...(own ? { own: style(own) } : {}) }; });
+  const look = style(j.l), part = o => { const c = clean({ ...look, ...o }); return Object.fromEntries(LOOK.filter(k => o[k] !== undefined).map(k => [k, c[k]])); };
+  const people = (Array.isArray(j.p) ? j.p : []).slice(0, 60).filter(Array.isArray).map(([name, team, num, own, some]) => { const c = clean({ name, team: team ?? '', num: num ?? '' }); return { name: typeof name === 'string' ? c.name : '', team: c.team, num: c.num, ...(own ? { own: some ? part(own) : style(own) } : {}) }; });
   if (!people.length) throw new Error('empty');
-  return { people, look: style(j.l) };
+  return { people, look };
 }
 const shareUrl = () => location.origin + location.pathname + '#d=' + pack(doc);
 const store = { get(k) { try { return localStorage.getItem('crewtag.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('crewtag.' + k, v); } catch { /* private window */ } } };
@@ -44,7 +48,7 @@ const usual = () => printer() || printers.find(p => p.id === 'p1s'); // the scor
 const opts = P => (P === STL ? { apart: true } : { ams: shop.ams, goal: shop.goal, outside: shop.outside, spots: shop.spots.map((s, i) => (i < 4 || P.dual && shop.outside ? s : '')) });
 
 // ---------- live preview ----------
-const stage = createStage($('#view'));
+const stage = createStage($('#view'), $('#calls'));
 const COLORS = ['base', 'plate', 'edge', 'text', 'accent'], SNAP = ['shape', 'frame', 'size', 'layout', 'build'], BACK = ['mount', 'magnet', 'md', 'mt', 'count', 'backer', 'fit'];
 // Which move shows this change best.
 function move(a, b) {
@@ -81,11 +85,13 @@ const FIXES = {
   magnet: () => [{ magnet: '10x2' }, { magnet: '8x3' }, { size: 'l' }], three: () => [{ count: 2 }], bar: () => [{ size: 'm', shape: 'smooth' }],
   twin: d => [{ edge: contrast({ plate: d.text }) }], same: d => [{ text: contrast(d) }],
 };
+const SAY = { font: v => FONTS.find(f => f.id === v).label + ' font', size: v => SIZES[v].label + ' size', iconPos: () => 'no icon', letters: v => LETTERS.find(l => l.id === v).label + ' letters', layout: () => 'a banner for the second line', magnet: v => pretty(v) + ' magnets', count: v => v + ' magnets', shape: () => 'a smooth outline', edge: v => filament(v).label + ' outline', text: v => filament(v).label + ' letters' };
 async function fix(code) {
-  const d = design(), all = (x, b) => [clash(x), ...b.checks].filter(Boolean), now = all(d, built).length;
+  const d = design(), all = (x, b) => [clash(x), ...b.checks].filter(Boolean), now = all(d, built).length, p = doc.people[on], n = doc.people.length;
+  const lone = n > 1 && !p.own && ['small', 'thin', 'glyph', 'team', 'digits'].includes(code) && plan.checks.filter(c => c.some(x => x.code === code)).length <= n / 2; // one long name should not restyle the crew
   for (const f of FIXES[code](d)) {
     const x = clean({ ...d, ...f }), b = await ask('build', { d: x }), left = all(x, b);
-    if (!left.some(c => c.code === code) && left.length < now) { change(() => Object.assign(styleOf(), f)); return toast('Fixed. The look changed a little.'); }
+    if (!left.some(c => c.code === code) && left.length < now) { change(() => { if (lone) p.own = {}; Object.assign(styleOf(), f); }); if (drawer) drawDrawer(); return toast(`Fixed${lone ? ` for ${d.name} only` : ''}: ${list(Object.keys(f).filter(k => f[k] !== d[k]).map(k => SAY[k](f[k])))}.`); }
   }
   toast(code === 'team' ? 'Shorten the second line and it will print well.' : 'Try a shorter name, or a nickname.');
 }
@@ -97,7 +103,7 @@ function change(fn, key = '') { // key groups quick edits of one field into a si
   fn(); after();
 }
 function after() {
-  on = Math.min(on, doc.people.length - 1); old(true); const s = styleOf(); s.theme = THEMES.find(t => STYLE.every(k => t[k] === s[k]))?.id || '';
+  on = Math.min(on, doc.people.length - 1); old(true); const d = design(); styleOf().theme = THEMES.find(t => STYLE.every(k => t[k] === d[k]))?.id || '';
   history.replaceState(null, '', '#d=' + pack(doc)); store.set('last', pack(doc)); sync(); preview();
 }
 function travel(from, to) { if (!from.length) return; to.push(JSON.stringify({ doc, on })); ({ doc, on } = JSON.parse(from.pop())); lastKey = ''; after(); if (drawer) openDrawer(drawer); }
@@ -139,9 +145,9 @@ function freshen() { document.body.classList.toggle('easy', shop.goal !== 'waste
 // A picture under the pointer comes alive and follows it.
 let held = null;
 async function pick(el) {
-  if (still || held?.el === el || !el.done) return; letGo(); const me = held = { el, at: { ...shots.REST }, to: { ...shots.REST } }, d = JSON.parse(el.done), look = CLOSE[el.dataset.shot.split(':')[0]];
-  const b = await sketch('build', { d }); if (held !== me) return; me.pose = shots.pose(b, d); const extra = look || (el.dataset.shot.startsWith('size') ? { close: 90 / b.size.w } : {}); if (look?.spin) { me.at = { ...me.at, ...look }; me.to = { ...me.at }; me.rest = me.at; }
-  const turn = () => { const { at, to } = me; at.spin += (to.spin - at.spin) * 0.16; at.tilt += (to.tilt - at.tilt) * 0.16; if (el.done === el.want || !me.over) me.pose.draw(el, { ...extra, spin: at.spin, tilt: at.tilt }); if (me.over && Math.abs(at.spin - to.spin) + Math.abs(at.tilt - to.tilt) < 0.004) { me.pose.free(); return; } requestAnimationFrame(turn); };
+  if (still || held?.el === el || !el.done || el.done !== el.want) return; letGo(); const me = held = { el, want: el.want, at: { ...shots.REST }, to: { ...shots.REST } }, d = JSON.parse(el.done), look = CLOSE[el.dataset.shot.split(':')[0]];
+  const b = await sketch('build', { d }); if (held !== me || el.want !== me.want) { if (held === me) held = null; return; } me.pose = shots.pose(b, d); const extra = look || (el.dataset.shot.startsWith('size') ? { close: 90 / b.size.w } : {}); if (look?.spin) { me.at = { ...me.at, ...look }; me.to = { ...me.at }; me.rest = me.at; }
+  const turn = () => { const { at, to } = me; if (el.want !== me.want) { me.pose.free(); if (held === me) held = null; return; } at.spin += (to.spin - at.spin) * 0.16; at.tilt += (to.tilt - at.tilt) * 0.16; me.pose.draw(el, { ...extra, spin: at.spin, tilt: at.tilt }); if (me.over && Math.abs(at.spin - to.spin) + Math.abs(at.tilt - to.tilt) < 0.004) { me.pose.free(); return; } requestAnimationFrame(turn); };
   turn();
 }
 function letGo() { if (held) { held.over = true; held.to = { ...(held.rest || shots.REST) }; held = null; } }
@@ -166,7 +172,8 @@ const seg = (key, now, list, cls = '') => `<div class="seg ${cls}" role="group">
 const shed = '<small class="shed" data-shed>&nbsp;</small>'; // filled in with what this choice would purge
 const shot = (kind, o, now, note = '', cost = false) => press(kind, o.id, now, `<canvas data-shot="${kind}:${o.id}" width="480" height="236"></canvas><span>${esc(o.label)}${note ? `<small>${esc(note)}</small>` : ''}${cost ? shed : ''}</span>`);
 const strip = (inner, cls = '') => `<div class="cards ${cls}">${inner}<i class="reticle" aria-hidden="true"></i></div>`;
-const words = (key, val, now, title, note) => press(key, val, now, `<span>${title}<small>${note}</small></span>`, 'card text');
+const words = (key, val, now, title, note, art = '') => press(key, val, now, `${art}<span>${title}<small>${note}</small></span>`, 'card text');
+const divide = '<i class="divide" aria-hidden="true"></i><i class="reticle" data-nth="1" aria-hidden="true"></i>'; // two choices in one row, each with its own marker
 const iconSvg = i => `<svg viewBox="-520 -520 1040 1040" aria-hidden="true"><path fill-rule="evenodd" d="${i.p.map(c => 'M' + c.map(([x, y]) => x + ' ' + -y).join('L') + 'Z').join('')}"/></svg>`;
 const pullBar = h => `<span class="pull"><i aria-hidden="true">${[1, 2, 3, 4].map(n => `<b class="${n <= h.level ? 'on' : ''}"></b>`).join('')}</i>${h.text}</span>`;
 const needs = t => [...new Set([t.base, t.plate, t.text, ...(two(t) || t.ink ? [t.edge] : []), ...(t.accent ? [t.accent] : [])])];
@@ -179,7 +186,7 @@ const DECKS = {
       body: all.length ? strip(all.map(t => `<button type="button" class="card" data-act="theme" data-id="${t.id}" aria-pressed="${d.theme === t.id}"><canvas data-shot="theme:${t.id}" width="480" height="236"></canvas><span>${esc(t.label)}${shed}</span></button>`).join('')) : `<div class="cards"><p class="empty">No look uses only the ${shop.have.length} color${shop.have.length > 1 ? 's' : ''} you ticked.<br><button type="button" class="link" data-act="spools">Change my colors</button></p></div>` };
   },
   shape: d => ({ title: 'Shape', tabs: [['shape', 'Outline'], ['size', 'Size'], ['frame', 'Frame'], ['layout', 'Layout'], ['build', 'Build']],
-    body: page.shape === 'build' ? strip(words('build', 'clip', d.build, 'Clip-in face', 'Frame and name print separately and snap together. Names can be swapped later.') + words('build', 'solid', d.build, 'One piece', 'Nothing to put together. The printer pauses so you can drop the magnets in.'))
+    body: page.shape === 'build' ? strip(words('build', 'clip', d.build, 'Clip-in face', 'Frame and name print separately and snap together. Names can be swapped later.', builds(d, true)) + words('build', 'solid', d.build, 'One piece', `Nothing to put together.${d.mount === 'magnets' ? ' The printer pauses so you can drop the magnets in.' : ''}`, builds(d, false)))
       : page.shape === 'size' ? strip(Object.values(SIZES).map(s => shot('size', s, d.size, d.shape === 'contour' ? 'Follows the name' : `${s.w} x ${s.h} mm`)).join('')) : page.shape === 'frame' ? strip(FRAMES.map(f => shot('frame', f, d.frame, f.note)).join('')) : strip((page.shape === 'layout' ? LAYOUTS : SHAPES).map(s => shot(page.shape, s, d[page.shape])).join('')) }),
   surface: d => ({ title: 'Surface', tabs: [...new Set(SURFACES.map(s => s.group))].map(g => [g, g]).concat([['trim', 'Edge detail']]), side: page.surface === 'trim' || d.surface === 'none' ? '' : seg('ink', d.ink, [[false, 'Molded in'], [true, 'Second color']]),
     body: strip(page.surface === 'trim' ? TRIMS.map(t => shot('trim', t, d.trim)).join('') : SURFACES.filter(s => s.group === page.surface || s.id === 'none').map(s => shot('surface', s, d.surface, '', d.ink)).join('')) }),
@@ -200,24 +207,24 @@ const DECKS = {
     return { title: 'Color', tabs, body };
   },
   magnets: d => {
-    const n = doc.people.length, need = n * d.count * 2, m = MAGNETS.find(x => x.id === d.magnet), mag = d.mount === 'magnets', info = h => `<div class="card info">${h}</div>`;
-    const buy = mag ? `<h3>What to buy</h3><p>${need} magnets, ${m ? pretty(m.id) : `${d.md} x ${d.mt} mm`}, grade N35 or stronger. That is ${d.count * 2} per tag: ${d.count} in the tag and ${d.count} in the backer.${m?.sku ? ` Bambu Lab sells packs of 20 as ${m.sku}, so ${need > 20 ? Math.ceil(need / 20) + ' packs' : 'one pack'} will do.` : ''}</p>` : d.mount === 'bar' ? `<h3>What to buy</h3><p>${n > 1 ? n + ' magnetic badge holders' : 'One magnetic badge holder'}, about 45 x 13 mm, with a sticky back. Office supply shops sell them for name badges. The outline on the back of the tag shows where it goes.</p>` : '<h3>What to buy</h3><p>A stick-on bar pin, or strong double-sided tape. The outline on the back of the tag shows where it goes.</p>';
+    const n = doc.people.length, each = d.count * (d.backer ? 2 : 1), need = n * each, m = MAGNETS.find(x => x.id === d.magnet), mag = d.mount === 'magnets', info = h => `<div class="card info">${h}</div>`;
+    const buy = mag ? `<h3>What to buy</h3><p>${need} magnets, ${m ? pretty(m.id) : `${d.md} x ${d.mt} mm`}, grade N35 or stronger. ${d.backer ? `That is ${each} per tag: ${d.count} in the tag and ${d.count} in the backer.` : `That is ${each} per tag. The backer you already have holds its own.`}${m?.sku ? ` Bambu Lab sells packs of 20 as ${m.sku}, so ${need > 20 ? Math.ceil(need / 20) + ' packs' : 'one pack'} will do.` : ''}</p>` : d.mount === 'bar' ? `<h3>What to buy</h3><p>${n > 1 ? n + ' magnetic badge holders' : 'One magnetic badge holder'}, about 45 x 13 mm, with a sticky back. Office supply shops sell them for name badges. The outline on the back of the tag shows where it goes.</p>` : '<h3>What to buy</h3><p>A stick-on bar pin, or strong double-sided tape. The outline on the back of the tag shows where it goes.</p>';
     const care = mag ? '<h3>Take care</h3><p>Keep small magnets away from children and pets. Swallowing two is a medical emergency. Anyone with a pacemaker or other implant should use a pin or tape instead.</p>' : d.mount === 'bar' ? '<h3>Take care</h3><p>Anyone with a pacemaker or other implant should use a pin or tape instead.</p>' : '';
     if (!mag) page.magnets = 'mount';
-    const body = page.magnets === 'size' ? strip(MAGNETS.map(x => press('magnet', x.id, d.magnet, `<span>${pretty(x.id)}${x.best ? '<b class="badge">Best pick</b>' : ''}${pullBar(hold(x.d, x.t, d.count))}</span>`, 'card text')).join('') + words('magnet', 'custom', d.magnet, 'Another size', 'Type what you have') + (d.magnet === 'custom' ? info(`<h3>Your magnet, in mm</h3><div class="pair"><label>Diameter<input class="in" data-num="md" type="number" min="4" max="15" step="0.5" value="${d.md}"></label><label>Thickness<input class="in" data-num="mt" type="number" min="1" max="5" step="0.5" value="${d.mt}"></label></div><div id="pull">${pullBar(hold(d.md, d.mt, d.count))}</div>`) : info('<h3>How strong is that?</h3><p>Diameter x thickness. Strength is calculated for N35 magnets through one layer of shirt, not measured. A thick apron holds less. If you are buying some, 10 x 2 mm holds an apron and keeps the tag thin.</p>')))
-      : page.magnets === 'count' ? strip(words('count', 2, d.count, 'Two magnets', 'Enough for shirts, polos and most aprons.') + words('count', 3, d.count, 'Three magnets', 'For heavy aprons and vests. Needs a Standard or Large tag.') + words('backer', true, d.backer, 'Print the backer', 'A small bar that sits behind the shirt and holds the other magnets.') + words('backer', false, d.backer, 'No backer', 'Only if you already have one. Every backer fits every tag.'))
-        : strip(Object.values(MOUNTS).map(x => words('mount', x.id, d.mount, x.label, x.note + '.')).join('') + info(buy) + (care ? info(care) : ''));
+    const body = page.magnets === 'size' ? strip(MAGNETS.map(x => press('magnet', x.id, d.magnet, `${magnetOf(x.d, x.t)}<span>${pretty(x.id)}${x.best ? '<b class="badge">Best pick</b>' : ''}${pullBar(hold(x.d, x.t, d.count))}</span>`, 'card text')).join('') + words('magnet', 'custom', d.magnet, 'Another size', 'Type what you have', magnetOf(d.md, d.mt, true)) + (d.magnet === 'custom' ? info(`<h3>Your magnet, in mm</h3><div class="pair"><label>Diameter<input class="in" data-num="md" type="number" min="4" max="15" step="0.5" value="${d.md}"></label><label>Thickness<input class="in" data-num="mt" type="number" min="1" max="5" step="0.5" value="${d.mt}"></label></div><div id="pull">${pullBar(hold(d.md, d.mt, d.count))}</div>`) : info('<h3>How strong is that?</h3><p>Diameter x thickness. Strength is calculated for N35 magnets through one layer of shirt, not measured. A thick apron holds less. If you are buying some, 10 x 2 mm holds an apron and keeps the tag thin.</p>')))
+      : page.magnets === 'count' ? strip(words('count', 2, d.count, 'Two magnets', 'Enough for shirts, polos and most aprons.', backOf({ ...d, count: 2 })) + words('count', 3, d.count, 'Three magnets', 'For heavy aprons and vests. Needs a Standard or Large tag.', backOf({ ...d, count: 3 })) + divide + words('backer', true, d.backer, 'Print the backer', 'A small bar that sits behind the shirt and holds the other magnets.', backOf(d, 'print')) + words('backer', false, d.backer, 'No backer', 'Only if you already have one. Every backer fits every tag.', backOf(d, 'none')))
+        : strip(Object.values(MOUNTS).map(x => words('mount', x.id, d.mount, x.label, x.note + '.', backOf({ ...d, mount: x.id }))).join('') + info(buy) + (care ? info(care) : ''));
     return { title: 'Magnets', tabs: mag ? [['mount', 'Type'], ['size', 'Magnet size'], ['count', 'How many']] : [], body };
   },
 };
 const chevron = side => `<button type="button" class="arrow ${side} off" data-roll="${side === 'left' ? -1 : 1}" aria-label="Scroll ${side}" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>`;
 let drawn = ''; const sized = new ResizeObserver(() => { aim(); edges(); });
 function drawDeck(anew) {
-  const el = $('#deck'), D = DECKS[tab](design()), tall = phone() || !!big[tab], bare = s => s.replace(/ aria-pressed="\w+"/g, '').replace(/ value="[^"]*"/g, ''), key = tab + page[tab] + tall + bare(D.side || '') + bare(D.body) + D.tabs.map(String);
+  const el = $('#deck'), D = DECKS[tab](design()), tall = phone() || !!big[tab], whom = doc.people.length < 2 ? '' : (doc.people[on].own ? `<small class="lone">only ${esc(design().name || 'this tag')}</small>` : `<small>${apart() ? `${doc.people.length - apart()} of ${doc.people.length} tags` : 'whole crew'}</small>`), bare = s => s.replace(/ aria-pressed="\w+"/g, '').replace(/ value="[^"]*"/g, ''), key = tab + page[tab] + tall + whom + bare(D.side || '') + bare(D.body) + D.tabs.map(String);
   if (anew || key !== drawn) {
     const a = document.activeElement, back = a && el.contains(a) ? (a.id ? '#' + a.id : ['page', 'set', 'have', 'act', 'in'].filter(k => a.dataset[k] !== undefined).map(k => `[data-${k}="${a.dataset[k]}"]` + (a.dataset.val !== undefined ? `[data-val="${a.dataset.val}"]` : ''))[0]) : null, at = drawn.startsWith(tab + page[tab]) ? $('.scroll') && [$('.scroll').scrollLeft, $('.scroll').scrollTop] : null;
     drawn = key; el.classList.toggle('big', tall);
-    el.innerHTML = `<div class="head"><h2>${D.title}</h2><div class="tabs" role="group" aria-label="${D.title}">${D.tabs.map(([id, l]) => `<button type="button" data-page="${esc(id)}" aria-pressed="${page[tab] === id}">${l}</button>`).join('')}</div><div class="side">${D.side || ''}<button type="button" class="plain fold" data-act="fold">${tall ? 'Show less' : 'Show more'}</button></div></div><div class="reel">${chevron('left')}<div class="scroll" id="scroll">${D.body}</div>${chevron('right')}</div>`;
+    el.innerHTML = `<div class="head"><h2>${D.title}${whom}</h2><div class="tabs" role="group" aria-label="${D.title}">${D.tabs.map(([id, l]) => `<button type="button" data-page="${esc(id)}" aria-pressed="${page[tab] === id}">${l}</button>`).join('')}</div><div class="side">${D.side || ''}<button type="button" class="plain fold" data-act="fold">${tall ? 'Show less' : 'Show more'}</button></div></div><div class="reel">${chevron('left')}<div class="scroll" id="scroll">${D.body}</div>${chevron('right')}</div>`;
     $('#scroll').addEventListener('scroll', edges, { passive: true }); sized.disconnect(); sized.observe($('.cards'));
     if (at) [$('#scroll').scrollLeft, $('#scroll').scrollTop] = at; else { const p = $('#scroll [aria-pressed="true"]'); if (p) p.scrollIntoView({ block: 'nearest', inline: 'center' }); $('.tabs [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }
     if (back) el.querySelector(back)?.focus({ preventScroll: true });
@@ -226,18 +233,19 @@ function drawDeck(anew) {
   }
   aim(); edges(); freshen();
 }
-function aim() { const r = $('.reticle'); if (!r) return; const p = r.parentElement.querySelectorAll('[aria-pressed="true"]')[0]; r.classList.toggle('on', !!p); if (p) { r.style.width = p.offsetWidth + 'px'; r.style.height = p.offsetHeight + 'px'; r.style.transform = `translate(${p.offsetLeft}px, ${p.offsetTop}px)`; } }
+const aim = () => $$('.reticle').forEach(r => mark(r, r.parentElement.querySelectorAll('[aria-pressed="true"]')[r.dataset.nth || 0]));
+function mark(r, p) { r.classList.toggle('on', !!p); if (p) { r.style.width = p.offsetWidth + 'px'; r.style.height = p.offsetHeight + 'px'; r.style.transform = `translate(${p.offsetLeft}px, ${p.offsetTop}px)`; } }
 function edges() { const s = $('#scroll'); if (!s) return; $('.arrow.left')?.classList.toggle('off', s.scrollLeft < 8); $('.arrow.right')?.classList.toggle('off', s.scrollLeft > s.scrollWidth - s.clientWidth - 8); }
 
 // ---------- frame of the page ----------
 function drawWho() {
   const p = doc.people[on], n = doc.people.length, el = $('#who'), a = document.activeElement;
   if (el.dataset.n === `${n}` && el.contains(a) && a.dataset.in) { el.querySelectorAll('[data-in]').forEach(i => { if (i !== a) i.value = p[i.dataset.in]; }); } else {
-    el.dataset.n = n;
-    el.innerHTML = `${n > 1 ? `<span class="pager"><button type="button" class="tool" data-act="prev" aria-label="Previous tag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg></button><span id="count">${on + 1} of ${n}</span><button type="button" class="tool" data-act="nextone" aria-label="Next tag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/></svg></button></span>` : ''}
+    el.dataset.n = n; el.classList.toggle('many', n > 1);
+    el.innerHTML = `${n > 1 ? `<span class="pager"><button type="button" class="tool" data-act="prev" aria-label="Previous tag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg></button><button type="button" class="count" id="count" data-act="crew">${on + 1} of ${n}</button><button type="button" class="tool" data-act="nextone" aria-label="Next tag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/></svg></button></span>` : ''}
     <input class="in name" data-in="name" maxlength="28" autocomplete="off" spellcheck="false" placeholder="Name" aria-label="Name" value="${esc(p.name)}"><input class="in team" data-in="team" maxlength="32" autocomplete="off" placeholder="Team or title" aria-label="Second line: team, department or title" value="${esc(p.team)}"><button type="button" class="plain" data-act="crew">Whole crew</button>`;
   }
-  if ($('#count')) $('#count').textContent = `${on + 1} of ${n}`;
+  if ($('#count')) { $('#count').textContent = `${on + 1} of ${n}`; $('#count').setAttribute('aria-label', `Tag ${on + 1} of ${n}. Open the list`); }
 }
 function sync() {
   drawWho(); $('#undo').disabled = !past.length; $('#redo').disabled = !next.length;
@@ -251,7 +259,8 @@ function frame() { // how much of the room the deck and the drawer cover
   const free = $('.room').clientWidth - side; $('.room').classList.toggle('tight', !phone() && free < 900); $('.room').classList.toggle('slim', !phone() && free < 660); stage.inset(phone() ? 50 : 14, deck + (phone() ? 40 : side ? 96 : 46), side);
 }
 const lit = v => $('.room').classList.toggle('lit', !['front', 'back'].includes(v)); // dark parts laid flat need a lighter room behind them
-function look(v) { view = v; lit(v); if (v === 'bed') showBed(); else stage.go(v); $$('#views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v)); }
+function look(v) { view = v; const bed = v === 'bed' && bedReady(), as = v === 'bed' && !bed ? 'front' : v; lit(as); if (bed) stage.bed(plan, plan.P.bed); else stage.go(as); mark3d(); }
+const mark3d = () => { const b = $('#views [data-view="bed"]'); $$('#views button').forEach(x => x.setAttribute('aria-pressed', x.dataset.view === (view === 'bed' && !b ? 'front' : view))); };
 function open(id) {
   if (id === 'print') return openDrawer('print'); if (drawer === 'print') closeDrawer(true);
   tab = id; if (id === 'letters' && page.letters !== 'style') page.letters = FONTS.find(f => f.id === design().font).group; if (id === 'icon') { find = ''; page.icon = icons.find(i => i.id === design().icon)?.group || 'Crew'; } if (id === 'surface' && page.surface !== 'trim') page.surface = SURFACES.find(s => s.id === design().surface)?.group || page.surface; if (id === 'looks') page.looks = THEMES.find(t => t.id === design().theme)?.group || page.looks;
@@ -259,15 +268,15 @@ function open(id) {
 }
 
 // ---------- drawer: crew list and printing ----------
-function openDrawer(id) { const top = drawer === id ? $('.page')?.scrollTop : 0; drawer = id; $('#drawer').hidden = false; drawDrawer(); $('.page').scrollTop = top || 0; const extra = $('#views [data-view="bed"]'); if (id === 'print' && !extra) $('#views').insertAdjacentHTML('beforeend', '<button type="button" data-view="bed" aria-pressed="false">Printing</button>'); sync(); if (id === 'print') { look('bed'); if (!plan || !plan.plates[0].items[0].parts) replan(); else if (!found) advise(planRun); } }
+function openDrawer(id) { const top = drawer === id ? $('.page')?.scrollTop : 0; drawer = id; $('#drawer').hidden = false; drawDrawer(); $('.page').scrollTop = top || 0; sync(); if (id === 'print') { look('bed'); if (!plan || !plan.plates[0].items[0].parts) replan(); else if (!found) advise(planRun); } }
 function closeDrawer(quiet) { const was = drawer; drawer = ''; $('#drawer').hidden = true; spot = null; $('#views [data-view="bed"]')?.remove(); if (was === 'print') look(tab === 'magnets' ? 'apart' : 'front'); if (!quiet) sync(); }
-const drawDrawer = () => { const el = $('#drawer'), a = document.activeElement, back = el.contains(a) && (a.id ? '#' + a.id : a.dataset.shop ? `[data-shop="${a.dataset.shop}"][data-val="${a.dataset.val}"]` : a.dataset.i && a.dataset.in ? `[data-in="${a.dataset.in}"][data-i="${a.dataset.i}"]` : null), typed = $('#paste')?.value, top = $('.page')?.scrollTop; const [body, foot] = drawer === 'crew' ? crewPage() : printPage(); el.innerHTML = `<button type="button" class="tool close" data-act="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="page">${body}</div><footer class="next">${foot}</footer>`; if (typed && $('#paste')) $('#paste').value = typed; if (top) $('.page').scrollTop = top; if (back) el.querySelector(back)?.focus({ preventScroll: true }); };
+const drawDrawer = () => { bedTab(); const el = $('#drawer'), a = document.activeElement, back = el.contains(a) && (a.id ? '#' + a.id : a.dataset.shop ? `[data-shop="${a.dataset.shop}"][data-val="${a.dataset.val}"]` : a.dataset.i && a.dataset.in ? `[data-in="${a.dataset.in}"][data-i="${a.dataset.i}"]` : null), typed = $('#paste')?.value, top = $('.page')?.scrollTop; const [body, foot] = drawer === 'crew' ? crewPage() : printPage(); el.innerHTML = `<button type="button" class="tool close" data-act="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="page">${body}</div><footer class="next">${foot}</footer>`; if (typed && $('#paste')) $('#paste').value = typed; if (top) $('.page').scrollTop = top; if (back) el.querySelector(back)?.focus({ preventScroll: true }); };
 
 function crewPage() {
   const n = doc.people.length;
-  return [`<h2>${n > 1 ? `${n} tags` : 'Whole crew'}</h2><p class="lede">${n > 1 ? 'They share one look and print together. Select a row to see that tag.' : 'Paste a list once. Everyone gets the same look, and it all prints together.'}</p>
+  return [`<h2>${n > 1 ? `${n} tags` : 'Whole crew'}</h2><p class="lede">${n > 1 ? `They print together${apart() ? `, and ${apart()} ha${apart() > 1 ? 've looks' : 's a look'} of ${apart() > 1 ? 'their' : 'its'} own` : ' and share one look'}. Select a row to see that tag.` : 'Paste a list once. Everyone gets the same look, and it all prints together.'}</p>
   <div class="block"><h3>${n > 1 ? 'Add more names' : 'Names'}</h3><textarea class="in" id="paste" placeholder="Sam, Garden\nPriya, Pro Desk\nLuis, Freight" aria-label="List of names"></textarea><p class="hint" style="margin-top:8px">One person per line: name, comma, second line. Two columns copied from Excel work too, and so do CrewTag links people send you.</p><div class="acts"><button type="button" class="plain" data-act="paste">Add these names</button></div></div>
-  ${n > 1 || doc.people[0].own ? `<div class="crew">${doc.people.map((q, i) => `<div class="person ${i === on ? 'on' : ''}" data-row="${i}"><input class="in" data-in="name" data-i="${i}" maxlength="28" aria-label="Name ${i + 1}" placeholder="Name" value="${esc(q.name)}"><input class="in" data-in="team" data-i="${i}" maxlength="32" aria-label="Second line ${i + 1}" placeholder="Second line" value="${esc(q.team)}"><button type="button" class="x" data-act="drop" data-i="${i}" aria-label="Remove ${esc(q.name || 'this tag')}">&times;</button>${q.own ? `<p class="own">Has its own look. <button type="button" class="link" data-act="same" data-i="${i}">Match the crew</button></p>` : ''}</div>`).join('')}</div>
+  ${n > 1 || doc.people[0].own ? `<div class="crew">${doc.people.map((q, i) => `<div class="person ${i === on ? 'on' : ''}" data-row="${i}"><input class="in" data-in="name" data-i="${i}" maxlength="28" aria-label="Name ${i + 1}" placeholder="Name" value="${esc(q.name)}"><input class="in" data-in="team" data-i="${i}" maxlength="32" aria-label="Second line ${i + 1}" placeholder="Second line" value="${esc(q.team)}"><button type="button" class="x" data-act="drop" data-i="${i}" aria-label="Remove ${esc(q.name || 'this tag')}">&times;</button>${q.own ? `<p class="own">${whole(q.own) ? 'Has its own look.' : 'Adjusted so the name fits.'} <button type="button" class="link" data-act="same" data-i="${i}">Match the crew</button></p>` : n > 1 ? `<p class="own ask"><button type="button" class="link" data-act="own" data-i="${i}">Give this tag its own look</button></p>` : ''}</div>`).join('')}</div>
   <div class="acts"><button type="button" class="plain" data-act="add">Add a person</button><button type="button" class="plain" data-act="teamall">Same second line for all</button></div>` : ''}<p class="hint" style="margin-top:22px">Names stay in this browser and in the links you copy. Nothing is sent to a server.</p>`, n > 1 ? `<button type="button" class="main" data-tab="print">Print ${n} tags</button>` : ''];
 }
 
@@ -275,7 +284,7 @@ const shopSeg = (key, now, l) => `<div class="seg fill" role="group">${l.map(([v
 const block = (h, inner, id = '') => `<div class="block"${id ? ` id="${id}"` : ''}>${h ? `<h3>${h}</h3>` : ''}${inner}</div>`;
 
 function printPage() {
-  const d = design(), P = printer(), n = doc.people.length, stop = built?.checks.some(c => c.level === 'stop'), mine = plan?.P === P;
+  const d = design(), P = printer(), n = doc.people.length, mine = plan?.P === P, halt = mine ? plan.checks.filter(c => c.some(x => x.level === 'stop')) : [], blank = halt.every(c => c.some(x => ['empty', 'script'].includes(x.code)));
   let out = `<h2>${n > 1 ? `Print ${n} tags` : 'Print it'}</h2><p class="lede">You get one file with everything laid out, colored and in the order that wastes least.</p>${block('', shopSeg('who', shop.who, [['me', 'I have a printer'], ['other', 'Someone prints it for me']]))}`;
   if (shop.who === 'other') return [out + '<div class="block"><h3>Send them this link</h3><p>It opens this exact design on their screen, ready to download. They can paste links from several people into one print.</p></div><p class="hint" style="margin-top:12px">Names travel inside the link itself. Nothing is stored on a server.</p>', `<button type="button" class="main" data-act="link">${navigator.share && phone() ? 'Send link' : 'Copy link'}</button>`];
   if (phone()) out += '<p class="care"><strong>On a phone?</strong> The Bambu Handy app cannot open this file. Send yourself the link, then download and print from a computer. <button type="button" class="link" data-act="link">Send link</button></p>';
@@ -285,12 +294,12 @@ function printPage() {
     + block('What matters most?', shopSeg('goal', shop.goal, GOALS) + `<p class="hint">${mine ? tradeoff(plan) : '&nbsp;'}</p>`);
   out += block('The plan', mine ? planHtml(plan, P, doc.people.map(p => p.name), P === STL) : '<p class="wait">Laying out the plates</p>', 'plan');
   if (mine && P !== STL && shop.ams && shop.goal === 'waste') out += block('', tips(found, plan, shop, n), 'tips');
-  if (P !== STL) out += block('Which plastic?', shopSeg('petg', shop.petg, [[false, 'PLA'], [true, 'PETG']]) + `<p class="hint">${shop.petg ? 'The file is set up for Bambu PETG HF. Pick your real colors in Bambu Studio, because PETG comes in fewer of them.' : 'PLA is the easy choice, but it softens at about 130 °F. Pick PETG if the tag will sit in a hot car.'}</p>`);
-  return [out + howTo(d, P) + credits(), `${mine ? line(plan) : ''}<button type="button" class="main" data-act="download" ${stop || !mine ? 'disabled' : ''}>${P === STL ? 'Download STL files' : `Download print file${n > 1 ? ` for ${n} tags` : ''}`}</button>`];
+  if (P !== STL) out += block('Which plastic?', shopSeg('petg', shop.petg, [[false, 'PLA'], [true, 'PETG']]) + `<p class="hint">${shop.petg ? 'The file is set up for Bambu PETG HF. Pick your real colors in Bambu Studio, because PETG comes in fewer of them. The grams and minutes above are for PLA.' : 'PLA is the easy choice, but it softens at about 130 °F. Pick PETG if the tag will sit in a hot car.'}</p>`);
+  return [out + howTo(d, P) + credits(), `${mine ? line(plan) : ''}<button type="button" class="main" data-act="download" ${halt.length || !mine ? 'disabled' : ''}>${halt.length ? (n > 1 ? `Fix ${halt.length} tag${halt.length > 1 ? 's' : ''} first` : blank ? 'Type a name first' : 'Fix the tag first') : P === STL ? 'Download STL files' : `Download print file${n > 1 ? ` for ${n} tags` : ''}`}</button>`];
 }
 function howTo(d, P) {
   const bambu = P !== STL, clip = d.build === 'clip', mag = d.mount === 'magnets', many = plan?.plates.length > 1, seat = shop.ams && plan?.where && !plan.over && plan.where.every(w => w.spot >= 0) ? list(plan.where.map((w, i) => `${esc(plan.slots[i].label)} ${w.spot === 4 ? 'on the outside spool' : 'in A' + (w.spot + 1)}`)) : '', show = (v, t) => `<button type="button" class="link" data-act="pose" data-v="${v}">${t}</button>`, li = (h, t) => `<li><div><strong>${h}</strong>${t}</div></li>`;
-  const file = bambu ? li('Open the file', 'Double-click it. Bambu Studio opens with everything laid out. It is free from bambulab.com.') + (!shop.ams ? li('Load the first color', 'Each plate above starts with the first color in its list. Bambu Studio shows the plate in that one color, and that is fine.') : li('Check the colors', `Press the sync button beside Filament.${seat ? ` When you print, match them up like this: ${seat}.` : ' The list should match the spools in your printer.'}`)) + li('Slice and print', (many ? 'Press Slice all, then print one plate at a time.' : 'Press Slice plate, then Print plate.') + ' No supports, no brim.' + (!shop.ams ? ' When the printer pauses, load the color shown above and press resume.' : '') + (!clip && mag ? ' When it pauses for the magnets, press them in flat, then resume.' : ''))
+  const file = bambu ? li('Open the file', 'Double-click it. Bambu Studio opens with everything laid out. It is free from bambulab.com.') + (!shop.ams ? li('Load the first color', 'Each plate above starts with the first color in its list. Bambu Studio shows the plate in that one color, and that is fine.') : '') + li('Slice it', `${many ? 'Press Slice all.' : 'Press Slice plate.'} ${shop.ams ? 'The colors are already set, so leave the filament list as it is. ' : ''}No supports, no brim.`) + li('Print it', (many ? 'Print one plate at a time.' : 'Press Print plate.') + (shop.ams ? ` The window that opens shows a slot for every color. ${seat ? `They should read: ${seat}.` : 'Check that each slot holds that color.'} Click a slot to change it.` : '') + (!shop.ams ? ' When the printer pauses, load the color shown above and press resume.' : '') + (!clip && mag ? ' When it pauses for the magnets, press them in flat, then resume.' : ''))
     : li('Unzip the folder', 'Each plate has its own folder, and each color is its own STL file.') + li('Load the parts of one tag together', 'Your slicer will ask if they belong to one object. Say yes, then give each part its color.') + li('Print at 0.2 mm layers', 'PLA or PETG, two walls, no supports, no brim.');
   const rear = mag && d.backer ? li('Add the backer', `Hold the backer against the back of the tag and drop its magnets in. If one jumps out, turn it over. That is how you get the poles right every time. ${show('step4', 'Show me')}`) : d.mount === 'bar' ? li('Stick on the magnet bar', 'Line it up with the outline on the back.') : d.mount === 'flat' ? li('Stick on the pin or tape', 'Line it up with the outline on the back.') : '';
   const build = clip ? (mag ? li('Drop the magnets into the frame', `Any way up. Press until they sit flat. ${show('step1', 'Show me')}`) : '') + li('Tuck one end of the face under the lip', show('step2', 'Show me')) + li('Press the other end until it clicks', `The face traps the magnets, so the tag needs no glue. ${show('step3', 'Show me')}`) + rear + li('New name later?', 'Push a pen through the hole marked PUSH and the face pops out. Print only a new face.') : rear;
@@ -309,12 +318,12 @@ async function replan() {
     const was = plan; plan = { ...p, P }; found = null; showScore(was); if (drawer !== 'print') return; drawDrawer(); if (view === 'bed' || !was) look('bed'); advise(run);
   } catch (e) { console.error(e); toast('The plates could not be laid out. Reload and try again.'); }
 }
-const settle = (from, fn) => { const c = structuredClone(from); for (const s of [c.look, ...c.people.map(p => p.own).filter(Boolean)]) fn(s); return c; }; // a copy with every look changed
-function apply(idea) { return idea.id === 'same' ? { look: { ...styleOf() }, people: doc.people.map(({ own, ...p }) => p) } : settle(doc, s => Object.assign(s, idea.patch)); }
+const settle = (from, fn) => { const c = structuredClone(from); for (const s of [c.look, ...c.people.map(p => p.own).filter(o => o && whole(o))]) fn(s); return c; }; // a copy with every look changed
+function apply(idea) { return idea.id === 'same' ? { look: styleOf() !== doc.look && whole(styleOf()) ? { ...styleOf() } : doc.look, people: doc.people.map(({ own, ...p }) => (own && !whole(own) ? { ...p, own } : p)) } : settle(doc, s => Object.assign(s, idea.patch)); }
 async function advise(run) { // try each idea on the whole print and keep what saves at least a tenth of a gram
   const P = printer(); if (!P || P === STL || !shop.ams || shop.goal !== 'waste' || shop.who !== 'me') return;
   const fine = i => { const c = apply(i); return c.people.every((_, k) => !clash(design(k, c)) || clash(design(k))); }, few = doc.people.length > 12;
-  const all = ideas(styleOf(), doc.people.some(p => p.own)).filter(i => fine(i) && !(few && ['flat', 'mold'].includes(i.id)));
+  const all = ideas(worn(), apart() > 0).filter(i => fine(i) && !(few && ['flat', 'mold'].includes(i.id)));
   const r = await ask('compare', { printer: P, ideas: all.map(i => { const c = apply(i); return { id: i.id, tags: c.people.map((_, k) => design(k, c)), opts: opts(P) }; }) }); if (run !== planRun || !r) return;
   const best = new Map(); for (const i of all) { const o = r.find(x => x.id === i.id), saves = plan.lost - o.lost; if (saves >= 0.1 && !(o.moves > plan.moves) && saves > (best.get(i.family)?.saves || 0)) best.set(i.family, { ...i, saves }); }
   found = [...best.values()].sort((a, b) => b.saves - a.saves).slice(0, 3); if (drawer === 'print' && $('#tips')) $('#tips').innerHTML = tips(found, plan, shop, doc.people.length);
@@ -329,7 +338,11 @@ function showScore(was) {
   const tick = now => { if (id !== ticking) return; const k = Math.min(1, (now - start) / 420), q = 1 - (1 - k) ** 3; nums.forEach((b, i) => { b.textContent = (from[i] + (to[i] - from[i]) * q).toFixed(1); }); if (k < 1) requestAnimationFrame(tick); }; tick(start);
 }
 const reshop = () => { keepShop(); old(true); replan(); freshen(); }; // the printer, its spools or the goal changed
-function showBed() { const P = printer(); if (P && plan?.P === P && plan.plates[0].items.every(i => i.parts)) stage.bed(plan, P.bed); else stage.go('front'); }
+const bedReady = () => printer() && plan?.P === printer() && plan.plates[0].items.every(i => i.parts);
+function bedTab() { // the Printing view is offered only when there is a plate to show
+  const b = $('#views [data-view="bed"]'), show = drawer === 'print' && shop.who === 'me' && bedReady();
+  if (show && !b) $('#views').insertAdjacentHTML('beforeend', '<button type="button" data-view="bed">Printing</button>'); if (!show && b) b.remove(); mark3d();
+}
 
 // ---------- downloads ----------
 function save(bytes, name, type) { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([bytes], { type })); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
@@ -347,20 +360,20 @@ const README = 'CrewTag name tags\r\n\r\nEach folder is one plate. Each color is
 
 // ---------- lists ----------
 function addList(text) {
-  const add = []; let bad = 0;
+  const add = []; let bad = 0, cut = 0;
   for (const raw of text.split(/\r?\n/)) {
     const l = raw.trim(); if (!l) continue;
     const m = l.match(/#d=([\w-]+)/);
-    if (m) { try { const g = unpack(m[1]); for (const p of g.people) add.push({ ...p, own: p.own || g.look }); } catch { bad++; } continue; }
+    if (m) { try { const g = unpack(m[1]); for (const p of g.people) add.push({ ...p, own: { ...g.look, ...p.own } }); } catch { bad++; } continue; }
     const c = (l.includes('\t') ? l.split('\t') : l.split(/[,;]/)).map(s => s.trim());
     if (!add.length && /^(first )?name$/i.test(c[0])) continue; // heading row from a spreadsheet
-    const p = clean({ name: c[0], team: c[1] || '', num: /^\d{1,5}$/.test(c[2] || '') ? c[2] : '' }); add.push({ name: p.name, team: p.team, num: p.num });
+    const p = clean({ name: c[0], team: c[1] || '', num: /^\d{1,5}$/.test(c[2] || '') ? c[2] : '' }); if (c[0].length > 28) cut++; add.push({ name: p.name, team: p.team, num: p.num });
   }
   if (!add.length) return toast(bad ? 'That link is not complete. Ask for it again.' : 'Type or paste at least one name first.');
   const only = doc.people.length === 1 && !doc.people[0].own && ['', DEFAULT.name].includes(doc.people[0].name), room = 60 - (only ? 0 : doc.people.length), take = add.slice(0, room);
   $('#paste').value = '';
   change(() => { const at = only ? 0 : doc.people.length; if (only) doc.people = take; else doc.people.push(...take); on = at; }); openDrawer('crew');
-  toast(add.length > room ? `Added ${take.length}. One print job holds up to 60 tags.` : `Added ${take.length} tag${take.length > 1 ? 's' : ''}.${bad ? ` ${bad} link${bad > 1 ? 's were' : ' was'} not complete.` : ''}`);
+  toast(add.length > room ? `Added ${take.length}. One print job holds up to 60 tags.` : `Added ${take.length} tag${take.length > 1 ? 's' : ''}.${bad ? ` ${bad} link${bad > 1 ? 's were' : ' was'} not complete.` : ''}${cut ? ` ${cut} name${cut > 1 ? 's were' : ' was'} cut to 28 letters.` : ''}`);
 }
 
 // ---------- clicks and typing ----------
@@ -386,6 +399,7 @@ const acts = {
   crew: () => (drawer === 'crew' ? closeDrawer() : (drawer === 'print' && closeDrawer(true), openDrawer('crew'))), prev: () => step(-1), nextone: () => step(1),
   add() { change(() => { doc.people.push({ name: '', team: doc.people[on].team, num: '' }); on = doc.people.length - 1; }); openDrawer('crew'); $(`#drawer [data-in="name"][data-i="${on}"]`)?.focus(); },
   drop(b) { const i = +b.dataset.i; change(() => { if (doc.people.length > 1) doc.people.splice(i, 1); if (on > i) on--; }); openDrawer('crew'); },
+  own(b) { on = +b.dataset.i; change(() => { doc.people[on].own = { ...doc.look }; }); $('#who').dataset.n = ''; sync(); openDrawer('crew'); toast(`Looks and colors you pick now change ${design().name || 'this tag'} only.`); },
   same(b) { change(() => { delete doc.people[+b.dataset.i].own; }); openDrawer('crew'); }, teamall() { change(() => { const t = doc.people[on].team; doc.people.forEach(p => { p.team = t; }); }); openDrawer('crew'); toast('Same second line for everyone.'); },
   paste: () => addList($('#paste').value), pose(b) { stage.go(b.dataset.v); view = ''; lit(b.dataset.v); $$('#views button').forEach(x => x.setAttribute('aria-pressed', 'false')); if (phone()) closeDrawer(); },
   score: () => (drawer === 'print' ? $('#plan')?.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' }) : open('print')),
@@ -404,9 +418,9 @@ document.addEventListener('click', e => {
   if (s.shop) { shop[s.shop] = ['who', 'goal'].includes(s.shop) ? s.val : s.val === 'true'; spot = null; if (s.shop === 'petg') keepShop(); else reshop(); return drawDrawer(); }
   if (s.set) {
     const k = s.set; change(() => {
-      const o = styleOf(), v = s.val; if (k === 'sets') { const t = THEMES.find(x => x.id === v); for (const c of COLORS) o[c] = t[c]; return; }
+      const o = styleOf(), v = s.val, bare = design().iconPos === 'none'; if (k === 'sets') { const t = THEMES.find(x => x.id === v); for (const c of COLORS) o[c] = t[c]; return; }
       o[k] = k === 'count' ? +v : ['ink', 'backer'].includes(k) ? v === 'true' : v;
-      if (k === 'icon' && o.iconPos === 'none') o.iconPos = 'left'; if (k === 'layout' && v === 'panel' && o.iconPos === 'none') o.iconPos = 'left';
+      if (bare && (k === 'icon' || k === 'layout' && v === 'panel')) o.iconPos = 'left';
       if (k === 'magnet' && v === 'custom') { const d = design(); o.md = d.md; o.mt = d.mt; }
     }); if (drawer) drawDrawer();
   }

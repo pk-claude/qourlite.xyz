@@ -9,7 +9,7 @@ const P = o => ({ tilt: 0.1, spin: -0.36, roll: 0, lay: 0, face: 0, mag: 0, back
 const POSES = {
   front: P(),
   back: P({ tilt: 0.12, spin: Math.PI - 0.44, backer: -16, fill: 1.1 }),
-  apart: P({ tilt: -1.02, spin: 0, roll: 0.36, lay: 1, face: 46, mag: 24, backer: -40, cloth: 1, floor: 0 }),
+  apart: P({ tilt: -1.02, spin: 0, roll: 0.36, lay: 1, face: 44, mag: 24, backer: -46, cloth: 1, floor: 0 }),
   step1: P({ tilt: -0.92, spin: 0, roll: 0.3, lay: 1, face: 44, mag: 20, bare: true, floor: 0 }),
   step2: P({ tilt: -0.86, spin: 0, roll: 0.3, lay: 1, face: 0.8, tuck: 0.24, fill: 1.1, bare: true, floor: 0 }),
   step3: P({ tilt: -0.5, spin: 0, roll: 0.16, lay: 1, bare: true, floor: 0 }),
@@ -36,7 +36,8 @@ function turntable() {
   top.renderOrder = 1; scale.renderOrder = 2; ring.renderOrder = 3; return { g, top, scale, ring };
 }
 
-export function createStage(canvas) {
+// calls = the layer that names the parts when the tag is taken apart.
+export function createStage(canvas, calls) {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
   r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1.04; r.localClippingEnabled = true; r.shadowMap.enabled = true;
@@ -49,12 +50,12 @@ export function createStage(canvas) {
   const table = turntable(); scene.add(table.g);
   const scan = new T.Mesh(new T.PlaneGeometry(9, 1), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending, map: paint(128, 64, (x, w, h) => { const f = x.createLinearGradient(0, 0, w, 0); for (const [p, c] of [[0, '255,106,19,0'], [0.36, '255,106,19,.22'], [0.485, '255,150,70,.7'], [0.5, '255,240,225,1'], [0.515, '255,150,70,.7'], [0.64, '255,106,19,.22'], [1, '255,106,19,0']]) f.addColorStop(p, `rgba(${c})`); x.fillStyle = f; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'destination-in'; const v = x.createLinearGradient(0, 0, 0, h); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(0.2, '#000'); v.addColorStop(0.8, '#000'); v.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = v; x.fillRect(0, 0, w, h); }) }));
   scan.visible = false; scan.renderOrder = 9; tag.add(scan);
-  // The shirt between tag and backer: a twill weave that fades out toward its edge.
-  const twill = paint(768, 512, (x, w, h) => {
-    x.fillStyle = '#55636f'; x.fillRect(0, 0, w, h);
-    for (let i = -h; i < w; i += 8) { x.strokeStyle = '#7f8f9b'; x.lineWidth = 3.4; x.beginPath(); x.moveTo(i, h); x.lineTo(i + h * 0.6, 0); x.stroke(); }
-    x.fillStyle = 'rgba(38,46,53,.5)'; for (let y = 0; y < h; y += 6) x.fillRect(0, y, w, 1.6);
-    x.globalCompositeOperation = 'destination-out'; x.fillStyle = 'rgba(0,0,0,.17)'; for (let i = 0; i < 22; i++) { const e = i * 5; x.beginPath(); x.rect(0, 0, w, h); x.roundRect(e, e, w - 2 * e, h - 2 * e, 100); x.fill('evenodd'); }
+  // The shirt between tag and backer: a stitched swatch of twill.
+  const twill = paint(1024, 640, (x, w, h) => {
+    x.beginPath(); x.roundRect(6, 6, w - 12, h - 12, 46); x.clip(); x.fillStyle = '#5d6f80'; x.fillRect(0, 0, w, h);
+    x.lineWidth = 2.6; for (let i = -h; i < w; i += 7) { x.strokeStyle = i % 2 ? '#7488999c' : '#4d5d6c9c'; x.beginPath(); x.moveTo(i, h); x.lineTo(i + h * 0.6, 0); x.stroke(); }
+    x.strokeStyle = '#3f4d5a'; x.lineWidth = 12; x.beginPath(); x.roundRect(6, 6, w - 12, h - 12, 46); x.stroke();
+    x.strokeStyle = '#c3d0da'; x.lineWidth = 5; x.setLineDash([20, 12]); x.beginPath(); x.roundRect(30, 30, w - 60, h - 60, 30); x.stroke();
   });
   const cloth = new T.Mesh(new T.PlaneGeometry(1, 1, 24, 16), new T.MeshStandardMaterial({ map: twill, roughness: 1, transparent: true, side: T.DoubleSide, opacity: 0, depthWrite: false })); tag.add(cloth);
   { const v = cloth.geometry.attributes.position; for (let i = 0; i < v.count; i++) v.setZ(i, 1.5 * Math.sin(v.getX(i) * 7 + v.getY(i) * 3) * Math.hypot(v.getX(i), v.getY(i)) * 2); cloth.geometry.computeVertexNormals(); }
@@ -109,9 +110,22 @@ export function createStage(canvas) {
 
   function show(b, d, how = 'wipe') {
     settle(); const first = !rig; ghost = rig; rig = makeRig(b, d);
-    cloth.scale.set(b.size.w * 1.62, b.size.h * 2.3, 1);
+    cloth.scale.set(b.size.w * 1.26, b.size.w * 0.68, 1); nameParts(b, d);
     if (first || still || document.hidden) { drop(ghost); ghost = null; } else HOW[how]();
     stir();
+  }
+
+  // ---------- names of the parts ----------
+  let named = []; const spotOn = new T.Vector3();
+  function nameParts(b, d) {
+    const mag = d.mount === 'magnets', half = b.size.w / 2, far = b.spacing / 2 + d.md / 2, clip = d.build === 'clip';
+    named = [clip && ['Face', half - 3, () => now.face + b.z.plateTop], clip && mag && ['Magnets', far, () => now.mag + MECH.skin + d.mt], [clip ? 'Frame' : 'Tag', half, () => b.z.rimTop / 2], ['Shirt', b.size.w * 0.63, () => cloth.position.z], mag && d.backer && ['Backer', far + 3, () => now.backer]].filter(Boolean);
+    calls.innerHTML = named.map(([t]) => `<span><i></i>${t}</span>`).join('');
+  }
+  function placeNames() {
+    const seen = bed || pose !== 'apart' ? 0 : part(now.cloth, 0.75, 0.98); calls.style.opacity = seen; if (!seen) return;
+    const W = canvas.clientWidth, H = canvas.clientHeight, at = named.map(([, x, z]) => { spotOn.set(x, 0, z() + rig.root.position.z).applyMatrix4(tag.matrixWorld).project(cam); return [(spotOn.x + 1) / 2 * W, (1 - spotOn.y) / 2 * H]; });
+    const col = Math.min(W - pad[2] - 74, Math.max(...at.map(p => p[0])) + 26); [...calls.children].forEach((el, i) => { el.style.transform = `translate(${at[i][0].toFixed(1)}px, ${at[i][1].toFixed(1)}px)`; el.firstChild.style.width = Math.max(8, col - at[i][0]).toFixed(1) + 'px'; });
   }
 
   // ---------- camera and placement ----------
@@ -121,7 +135,7 @@ export function createStage(canvas) {
       const w = g.b.size.w / 2; g.face.rotation.y = -t; g.face.position.set(-w + w * c, 0, now.face + extra.lift + w * s); // hinge at the left lip
       g.mags.position.z = now.mag + extra.mag; g.backer.position.z = now.backer - extra.mag; g.backer.visible = !goal().bare && now.backer < -0.5; g.root.position.z = -g.b.size.t / 2 * (1 - now.lay);
     }
-    cloth.position.z = now.backer * 0.45; cloth.material.opacity = now.cloth ** 4 * 0.9; cloth.visible = now.cloth > 0.3;
+    cloth.position.z = now.backer * 0.4; cloth.material.opacity = now.cloth ** 4 * 0.94; cloth.visible = now.cloth > 0.3;
     tag.rotation.set(now.tilt + drag[0] + lean[1] * 0.12, now.spin + extra.spin + sway + lean[0] * 0.16 + drag[1] * (1 - now.lay), now.roll + drag[1] * now.lay);
     floorY += (-(high / 2 + 4) - floorY) * (dt ? 1 - Math.exp(-dt * 9) : 1);
     const W = canvas.clientWidth || 1, H = canvas.clientHeight || 1, room = Math.max(80, H - pad[0] - pad[1]), f = Math.tan(cam.fov * Math.PI / 360), a = Math.max(80, W - pad[2]) / H;
@@ -174,7 +188,7 @@ export function createStage(canvas) {
       if (act) { act.at ??= ts; const t = Math.min(1, (ts - act.at) / act.ms); act.fn(t); if (t >= 1) settle(); moving = true; }
       place(dt); if (act && scan.visible) act.fn(Math.min(1, (ts - act.at) / act.ms)); // planes follow the pose just set
     }
-    if (rig || bed) r.render(scene, cam); if (moving) wake();
+    if (rig || bed) r.render(scene, cam); if (rig) placeNames(); if (moving) wake();
   }
   let quiet = 0;
   const wake = () => { if (!raf) { raf = requestAnimationFrame(frame); } };

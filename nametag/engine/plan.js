@@ -17,11 +17,11 @@ const GAP = 4, L = MECH.layer;
 const FILL = { frames: h => Math.min(1, 0.14 + 2.52 / h), names: () => 0.963, tags: () => 0.59, tests: () => 0.95 }, PACE = { frames: 1.69, names: 2.36, tags: 1.95, tests: 2.2 };
 const START = 7, CHANGE = 1.4, SWITCH = 0.2, TOWER_G = 0.08, DENSITY = 1.26e-3;
 
-// What counts as better. A gram is worth 100 minutes, so nobody waits half an hour to save a crumb.
+// What counts as better, in the steps the page shows: tenths of a gram and whole minutes. The rest only breaks ties.
 const GOALS = {
-  waste: p => p.lost + p.minutes / 100,
-  time: p => p.minutes + p.plates.length * 4 + p.lost / 10,
-  plates: p => p.plates.length * 1000 + p.lost + p.minutes / 100,
+  waste: p => Math.round(p.lost * 10) + p.minutes / 1e4,
+  time: p => Math.round(p.minutes) + p.plates.length / 100 + p.lost / 1e4,
+  plates: p => p.plates.length * 1e4 + Math.round(p.lost * 10) + p.minutes / 1e4,
 };
 
 const sum = (list, f) => list.reduce((a, x) => a + f(x), 0), uniq = list => [...new Set(list)];
@@ -173,7 +173,7 @@ export function makePlan(tags, printer, { ams = true, goal = 'waste', spots = []
     if (test) for (const f of ['snug', 'normal', 'loose']) frames.push(toObj('frames', by('face ' + f), 'Face ' + f));
     if (by('tag').length) whole.push({ ...toObj('tags', by('tag'), label(t, 'tag')), pause: t.built.pauseAt, tiers: [t.built.z.floor, t.built.z.plateTop] });
   }
-  const lab = o => slots[o.parts[0].slot - 1].label, sig = o => o.parts.map(p => p.slot).join();
+  const lab = o => slots[o.parts[0].slot - 1].label, sig = o => (test ? '' : o.parts.map(p => p.slot).join());
   const groups = [ // faces share a plate only when they use the same colors in the same order
     ...byKey(frames, sig).map(objs => ({ objs, kind: 'frames', name: test ? 'Fit test' : `Frames ${lab(objs[0])}` })),
     ...byKey(names, o => sig(o) + (o.flush ? 'f' : '')).map(objs => ({ objs, kind: 'names', name: `Names ${lab(objs[0])}`, solo: objs[0].flush })),

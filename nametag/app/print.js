@@ -6,7 +6,7 @@ export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
 export const list = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1));
 export const mins = m => (m < 60 ? `${Math.max(5, Math.round(m))} min` : `${Math.floor(Math.round(m / 5) * 5 / 60)} h ${Math.round(m / 5) * 5 % 60} min`);
 export const spool = (f, attr, isOn) => `<button type="button" class="sw ${f.kind}" style="--c:${f.hex}" ${attr} aria-pressed="${isOn}" aria-label="${esc(f.label)}, ${f.line}" title="${esc(f.label)}, ${f.line}"></button>`;
-const one = v => (Math.abs(v) < 0.05 ? '0' : v.toFixed(1)), sum = (a, f) => a.reduce((t, x) => t + f(x), 0);
+const gap = m => (m < 60 ? `${m} min` : mins(m)), one = v => (Math.abs(v) < 0.05 ? '0' : v.toFixed(1)), sum = (a, f) => a.reduce((t, x) => t + f(x), 0);
 
 // Rounds a column to tenths so that it still adds up to its own rounded total.
 function foot(values) {
@@ -44,13 +44,13 @@ export function rack(P, shop, plan, open) {
 // ---------- what matters most ----------
 export const GOALS = [['waste', 'Least waste'], ['time', 'Fastest'], ['plates', 'Fewest plates']];
 export function tradeoff(p) {
-  const now = p.others[p.goal], differ = ([id]) => { const o = p.others[id]; return id !== p.goal && (Math.abs(o.lost - now.lost) > 0.05 || Math.abs(o.minutes - now.minutes) > 1.5 || o.plates !== now.plates); }, rest = GOALS.filter(differ);
-  if (!rest.length) return 'For this print all three give the same plan.';
-  return rest.map(([id, label]) => {
-    const o = p.others[id], m = o.minutes - now.minutes, g = o.lost - now.lost, bits = [];
-    if (Math.abs(g) > 0.05) bits.push(`${one(Math.abs(g))} g ${g > 0 ? 'more' : 'less'} waste`); if (Math.abs(m) > 1.5) bits.push(`${mins(Math.abs(m)).replace(/^0 h /, '')} ${m > 0 ? 'longer' : 'quicker'}`); if (o.plates !== now.plates) bits.push(`${o.plates} plate${o.plates > 1 ? 's' : ''}`);
-    return `<b>${label}</b>: ${list(bits)}.`;
-  }).join(' ');
+  const now = p.others[p.goal], step = (o, k, f) => Math.round(o[k] * f) - Math.round(now[k] * f);
+  const rest = GOALS.map(([id, label]) => {
+    const o = p.others[id], g = step(o, 'lost', 10), m = step(o, 'minutes', 1), bits = []; if (id === p.goal) return '';
+    if (g) bits.push(`${(Math.abs(g) / 10).toFixed(1)} g ${g > 0 ? 'more' : 'less'} waste`); if (m) bits.push(`${gap(Math.abs(m))} ${m > 0 ? 'longer' : 'quicker'}`); if (o.plates !== now.plates) bits.push(`${o.plates} plate${o.plates > 1 ? 's' : ''}`);
+    return bits.length ? `<b>${label}</b>: ${list(bits)}.${g > 0 && g < 5 && m <= -10 ? ' That much plastic costs less than a cent.' : ''}` : '';
+  }).filter(Boolean);
+  return rest.join(' ') || 'For this print all three give the same plan.';
 }
 
 // ---------- the order of printing ----------
@@ -75,7 +75,7 @@ export function plan(p, P, names, stl) {
   <div class="totals"><div><b>${t.all.toFixed(1)} g</b><span>plastic in all</span></div><div><b>${t.used.toFixed(1)} g</b><span>in the tag${p.checks.length > 1 ? 's' : ''}, ${t.share}%</span></div><div><b>${t.gone.toFixed(1)} g</b><span>purged, ${100 - t.share}%</span></div>
   <div><b>${mins(p.minutes)}</b><span>on the printer</span></div><div><b>$${((p.used + p.lost) * 0.02).toFixed(2)}</b><span>at $20 a kilo</span></div><div><b>${changes || 'No'}</b><span>${p.ams ? 'color change' : 'spool swap'}${changes === 1 ? '' : 's'}</span></div></div>
   <div class="plates">${p.plates.map((q, i) => { const lost = q.purge + q.tower + q.start, head = `<div class="plate">${plateSvg(q, p.slots, P.bed)}<div><h4>${solo ? '' : i + 1 + '. '}${esc(q.name)}</h4><p>${!solo ? `${mins(q.minutes)}, ${q.used.toFixed(1)} g and ${lost.toFixed(1)} g purged` : q.byObject ? 'One job. A part is finished before the next one starts.' : 'One plate, all parts side by side.'}</p>${track(q, p)}${solo && !q.pauses.length ? '' : `<p>${p.ams && !solo ? 'Colors: ' + list(q.slots.map(s => esc(p.slots[s - 1].label))) + '. ' : p.ams ? '' : `Start with ${esc(p.slots[q.steps[0].slot - 1].label)}. `}${q.pauses.length ? 'It pauses for you to ' + q.pauses.map(z => (z.why === 'magnets' ? 'press in the magnets' : 'load ' + esc(z.color))).join(', then ') + '.' : ''}</p>`}</div></div>`; return solo ? head + ledger(q, p) : `<details><summary>${head}</summary>${ledger(q, p)}</details>`; }).join('')}</div>
-  <p class="hint">${stl ? 'The purge is what a Bambu printer would use. Yours may differ.' : `Estimates, usually within 5%. Bambu Studio will show about ${(p.used + p.lost - p.start).toFixed(1)} g, because it leaves out the start-up.`}</p>`;
+  <p class="hint">${stl ? 'The purge is what a Bambu printer would use. Yours may differ.' : `Estimates, usually within 5%. Bambu Studio will show about ${(p.ams ? p.used + p.lost - p.start : p.used).toFixed(1)} g, because it leaves out the start-up${p.ams || !changes ? '' : ' and what you push out at a spool swap'}.`}</p>`;
 }
 
 // ---------- ideas that waste less ----------

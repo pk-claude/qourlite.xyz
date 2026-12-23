@@ -30,7 +30,7 @@ export function plastic(id, clip, deep = -99) {
 export function solid({ P, N }) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); return g; }
 
 export const colorOf = (d, k) => (k === 'accent' ? d.accent || d.text : d[k]);
-export const steel = () => new T.MeshStandardMaterial({ color: 0xf4f6f8, metalness: 0.9, roughness: 0.32, envMapIntensity: 2.6 });
+export const steel = () => new T.MeshStandardMaterial({ color: 0xf4f6f8, metalness: 0.62, roughness: 0.36, envMapIntensity: 2.2 });
 export const disc = (d, mat) => new T.Mesh(new T.CylinderGeometry(d.md / 2, d.md / 2, d.mt, 48).rotateX(Math.PI / 2), mat);
 
 // Small pictures of finished tags for the look and option cards. One hidden canvas draws them all.

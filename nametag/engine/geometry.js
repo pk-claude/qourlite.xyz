@@ -19,7 +19,7 @@ export async function createEngine({ Module, wasmUrl, parseFont, loadFont, icons
     return r;
   };
   for (const C of [CS, MF]) {
-    for (const o of [C.prototype, C]) {
+    for (const o of [C.prototype, Object.getPrototypeOf(C.prototype), C]) { // the library hands out a wrapper: the real methods sit one level up
       for (const k of Object.getOwnPropertyNames(o)) {
         const d = Object.getOwnPropertyDescriptor(o, k);
         if (!d || typeof d.value !== 'function' || !d.writable || ['constructor', 'delete', 'deleteLater', 'isDeleted', 'clone', 'isAliasOf'].includes(k)) continue;
@@ -200,9 +200,11 @@ export async function createEngine({ Module, wasmUrl, parseFont, loadFont, icons
     const joined = !!fontById(d.font).joined, track = joined ? 0 : d.letters === 'outline' ? 0.05 : d.letters === 'block' ? 0.08 : 0.03;
     const nameT = textShape(cased(d.name) || ' ', d.font, track);
     const teamT = textShape(cased(d.team), SMALL_FONT, 0.1);
-    const missing = [...new Set([...nameT.missing, ...teamT.missing])];
-    if (missing.length) notes.push({ level: 'warn', code: 'glyph', text: `This font has no "${missing.join(' ')}". Pick another font to print it.` });
     const hasName = !nameT.cs.isEmpty(), hasTeam = !teamT.cs.isEmpty();
+    // What the font of the second line lacks, hardly any other font here has.
+    const never = [...new Set([...(nameT.missing.length ? textShape(cased(d.name), SMALL_FONT, 0).missing : []), ...teamT.missing])];
+    if (never.length) notes.push({ level: hasName ? 'warn' : 'stop', code: 'script', text: `Most fonts here have no "${never.join(' ')}". Latin letters always print.` });
+    else if (nameT.missing.length) notes.push({ level: 'warn', code: 'glyph', text: `This font has no "${[...new Set(nameT.missing)].join(' ')}". Pick another font to print it.` });
     const icon = d.iconPos === 'none' || !d.icon ? null : iconShape(d.icon, d.num);
     const contour = d.shape === 'contour', S = SIZES[d.size] || SIZES.m;
     const banner = d.layout === 'banner' && hasTeam && !contour, panel = d.layout === 'panel' && icon && !contour;
@@ -220,17 +222,13 @@ export async function createEngine({ Module, wasmUrl, parseFont, loadFont, icons
     let region = contour ? null : off(open, -pad + 0.05);
     if (trimId === 'bolts') region = region.subtract(CS.union(boltSpots(open).map(([x, y]) => circle(2.4 + grow, x, y))));
 
-    // A name with a space may sit on one line or two, whichever prints bigger.
-    const words = cased(d.name).split(/\s+/).filter(Boolean);
-    const options = [nameT.cs];
-    if (words.length > 1) {
-      let best = null;
-      for (let i = 1; i < words.length; i++) {
-        const l = [words.slice(0, i).join(' '), words.slice(i).join(' ')].map(t => textShape(t, d.font, track).cs), b = l.map(size2), w = Math.max(b[0].w, b[1].w);
-        if (!best || w < best.w) best = { w, cs: l[0].translate([-(b[0].x0 + b[0].w / 2), 1.32]).add(l[1].translate([-(b[1].x0 + b[1].w / 2), 0])) };
-      }
-      options.push(best.cs);
+    // A name with a space or a hyphen may sit on one line or two, whichever prints bigger.
+    const full = cased(d.name), options = [nameT.cs]; let split = null;
+    for (const { index: i } of full.matchAll(/\s+|(?<=\S-)(?=\S)/g)) {
+      const l = [full.slice(0, i), full.slice(i).trim()].map(t => textShape(t, d.font, track).cs), b = l.map(size2), w = Math.max(b[0].w, b[1].w); if (l.some(c => c.isEmpty())) continue;
+      if (!split || w < split.w) split = { w, cs: l[0].translate([-(b[0].x0 + b[0].w / 2), 1.32]).add(l[1].translate([-(b[1].x0 + b[1].w / 2), 0])) };
     }
+    if (split) options.push(split.cs);
     const tb = hasTeam ? size2(teamT.cs) : null;
     const ib = icon ? size2(icon) : null;
     const twoLine = hasTeam && !banner;
@@ -511,12 +509,12 @@ export async function createEngine({ Module, wasmUrl, parseFont, loadFont, icons
 
   function check(d, L, z) {
     const out = [...L.notes], ink = L.accent ? L.ink.add(L.accent) : L.ink;
-    if (!L.hasName) out.push({ level: 'warn', code: 'empty', text: 'Type a name to put on the tag.' });
+    if (!L.hasName && !out.length) out.push({ level: 'stop', code: 'empty', text: 'Type a name to put on the tag.' });
     if (!ink.isEmpty()) {
       const kept = off(off(ink, -0.2), 0.2).intersect(ink).area(), lost = 1 - kept / ink.area();
       if (lost > 0.05) out.push({ level: 'warn', code: 'thin', text: 'Some strokes are too thin to print cleanly. Try a bolder font, a shorter line or a bigger tag.' });
     }
-    if (L.hasName && L.nameCap < 5) out.push({ level: 'warn', code: 'small', text: 'The name is getting small. Remove the icon, or try the Condensed font or a Large tag.' });
+    if (L.hasName && L.nameCap < 4.2) out.push({ level: 'warn', code: 'small', text: 'The name is getting small. Remove the icon, or try the Condensed font or a Large tag.' });
     if (L.digits && L.digits < 2.7) out.push({ level: 'warn', code: 'digits', text: 'The number on the apron is very small. Use a Large tag or fewer digits.' });
     if (L.teamCap && L.teamCap < 2.6) out.push({ level: 'warn', code: 'team', text: 'The second line is very small. Shorten it so it prints cleanly.' });
     if (d.mount === 'magnets') {
