@@ -68,6 +68,8 @@ select.in { appearance: none; padding-right: 40px; background: #0c0f11 url("data
 #view { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; display: block; }
 #view:active { cursor: grabbing; }
 #view:focus-visible { outline-offset: -4px; }
+/* Shown until the first tag is ready */
+.boot { position: absolute; left: 0; right: 0; top: 34%; justify-content: center; font-size: 15px; }
 /* Names of the parts, when the tag is taken apart */
 .calls { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; }
 .calls span { position: absolute; left: 0; top: -10px; display: flex; align-items: center; gap: 8px; height: 20px; font-size: 13.5px; font-weight: 680; white-space: nowrap; text-shadow: 0 1px 4px rgba(0,0,0,.6); }

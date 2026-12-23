@@ -458,5 +458,5 @@ if (!(given && load(given)) && saved) { try { doc = unpack(saved); } catch { /* 
 const base = new URL('../data/', import.meta.url);
 [icons, printers] = await Promise.all(['icons.json', 'printers/index.json'].map(async p => (await fetch(new URL(p, base))).json()));
 $('#rail').innerHTML = '<i class="mark-on" aria-hidden="true"></i>' + RAIL.map(([id, label, svg]) => `<button type="button" data-tab="${id}">${svg}${label}</button>`).join('');
-stage.jump('apart'); open('looks'); stage.jump('apart'); await preview(); setTimeout(() => look('front'), 450); // the tag snaps together as the page opens
+stage.jump('apart'); open('looks'); stage.jump('apart'); await preview(); $('#boot').remove(); setTimeout(() => look('front'), 450); // the tag snaps together as the page opens
 document.fonts.ready.then(aim);
