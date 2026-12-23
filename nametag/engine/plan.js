@@ -1,7 +1,7 @@
 // Decides what goes on which plate so colors are never mixed without a reason.
 //   Plate "Frames": frames and magnet backers, one color, no filament changes.
 //   Plate "Names":  the clip-in faces. Every color starts at its own height, so a whole team needs one or two changes.
-// A single tag is one plate and one job instead: face, backer and frame are printed one after the other.
+// A single tag is one plate and one job instead: its parts are printed one after the other, in the order that purges less.
 import { MECH, filament, purge } from './catalog.js';
 
 const GAP = 5;
@@ -74,7 +74,8 @@ export function makePlan(tags, printer, { ams = true, spool = '' } = {}) {
       pack(list, area).forEach((items, i, all) => plates.push({ name: all.length > 1 ? `${name} ${i + 1}` : name, kind, items }));
     };
     if (single && !tower) {
-      plates.push({ name: names[0].name.replace(/ face$/, ''), kind: 'job', items: single }); Object.assign(plates[0], colorWork(plates[0], plan));
+      const jobs = [[...single].reverse(), single].map(items => { const p = { name: names[0].name.replace(/ face$/, ''), kind: 'job', items }; return Object.assign(p, colorWork(p, plan)); });
+      plates.push(jobs[1].waste < jobs[0].waste ? jobs[1] : jobs[0]); // frame first, unless face first purges less
       if (!plates[0].shared) { plan.oneByOne = true; return plan; }
       plates.length = 0;
     }
