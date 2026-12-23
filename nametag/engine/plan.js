@@ -109,9 +109,9 @@ function nozzleMap(objs, slots, dual, spool) {
   return slots.map((_, i) => (i + 1 === right ? 2 : 1));
 }
 
-// Share of the solid volume that is really plastic, minutes per gram, and minutes to start a plate.
+// Share of the solid volume that is really plastic, minutes per gram, minutes to start a plate and minutes per color change.
 // Fitted to Bambu Studio 2.9 slices of these files at 0.2 mm.
-const FILL = { frames: 0.76, names: 0.96, tags: 0.62 }, PACE = { frames: 1.77, names: 3, tags: 2.2 }, START = 5.5, DENSITY = 1.26e-3;
+const FILL = { frames: 0.76, names: 0.96, tags: 0.62 }, PACE = { frames: 1.69, names: 2.85, tags: 1.9 }, START = 6.5, SWAP = 0.8, DENSITY = 1.26e-3;
 
 // Color changes, purge and pauses on one plate, worked out layer by layer from the part heights.
 function colorWork(plate, { slots: all, map, ams }) {
@@ -143,6 +143,6 @@ function colorWork(plate, { slots: all, map, ams }) {
     for (const o of plate.items) o.parts = o.parts.map(p => ({ ...p, slot: slots[0] }));
     purges = 0; waste = 0;
   }
-  let grams = 0, minutes = START; for (const o of plate.items) { const g = o.parts.reduce((a, p) => a + p.vol, 0) * DENSITY * FILL[o.kind]; grams += g; minutes += g * PACE[o.kind]; }
+  let grams = 0, minutes = START + at.length * SWAP; for (const o of plate.items) { const g = o.parts.reduce((a, p) => a + p.vol, 0) * DENSITY * FILL[o.kind]; grams += g; minutes += g * PACE[o.kind]; }
   return { slots, changes: at.length, purges, waste, shared, pauses: pauses.sort((a, b) => a.z - b.z), needsAms: !ams && shared, grams, minutes };
 }

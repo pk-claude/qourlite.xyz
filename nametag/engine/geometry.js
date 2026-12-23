@@ -573,5 +573,5 @@ export async function createEngine({ Module, wasmUrl, parseFont, loadFont, icons
     });
   }
 
-  return { prepare, build, fitTest, scoped, wasm };
+  return { prepare, build, fitTest, scoped, wasm, outline, boltSpots };
 }
