@@ -45,7 +45,7 @@ unplug the inlet.
 Put ring LED 0 at the bottom.
 
 ## Flashing
-1. Arduino IDE, Boards Manager: "esp32 by Espressif", version 3.x.
+1. Arduino IDE, Boards Manager: "esp32 by Espressif", version 4.x (the automatic check uses 4.0.0).
 2. Library Manager: "Adafruit NeoPixel", "ArduinoJson", and for the ball "Adafruit MAX1704X".
 3. In both folders copy `secrets.example.h` to `secrets.h` and fill it in. Both boards need the **same Wi-Fi**: the
    radio link uses the channel of the network they are on. Never commit `secrets.h`. This repo is public.
