@@ -56,7 +56,7 @@ export function makePlan(tags, printer, { ams = true, spool = '' } = {}) {
   const label = (t, what) => `${(t.built.name || 'Tag').slice(0, 24)} ${what}`;
   for (const t of tags) {
     const d = t.design, flush = d.letters === 'inlay' && d.build === 'clip', by = r => t.built.parts.filter(p => p.role === r);
-    const toObj = (kind, parts, name, flip) => { const s = settle(parts, flip); return { kind, name, w: s.w, h: s.h, t: s.t, parts: s.parts.map(p => ({ name: p.id, pos: p.pos, tri: p.tri, vol: p.vol, slot: slot(color(d, test ? 'base' : p.color)) })) }; }; // the fit test needs one color only
+    const toObj = (kind, parts, name, flip) => { const s = settle(parts, flip); return { kind: test ? 'tests' : kind, name, w: s.w, h: s.h, t: s.t, parts: s.parts.map(p => ({ name: p.id, pos: p.pos, tri: p.tri, vol: p.vol, slot: slot(color(d, test ? 'base' : p.color)) })) }; }; // the fit test needs one color only
     if (by('base').length) frames.push(toObj('frames', by('base'), label(t, 'frame')));
     if (by('backer').length) frames.push(toObj('frames', by('backer'), test ? 'Magnet test' : label(t, 'backer')));
     if (by('face').length) names.push({ ...toObj('names', by('face'), label(t, 'face'), flush), flush });
@@ -111,7 +111,7 @@ function nozzleMap(objs, slots, dual, spool) {
 
 // Share of the solid volume that is really plastic, minutes per gram, minutes to start a plate and minutes per color change.
 // Fitted to Bambu Studio 2.9 slices of these files at 0.2 mm.
-const FILL = { frames: 0.76, names: 0.96, tags: 0.62 }, PACE = { frames: 1.69, names: 2.85, tags: 1.9 }, START = 6.5, SWAP = 0.8, DENSITY = 1.26e-3;
+const FILL = { frames: 0.76, names: 0.96, tags: 0.62, tests: 0.95 }, PACE = { frames: 1.69, names: 2.85, tags: 1.9, tests: 2.2 }, START = 6.5, SWAP = 0.8, DENSITY = 1.26e-3;
 
 // Color changes, purge and pauses on one plate, worked out layer by layer from the part heights.
 function colorWork(plate, { slots: all, map, ams }) {
