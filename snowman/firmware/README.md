@@ -1,5 +1,7 @@
 # Flurry the talking snowman: board setup
 
+(Building the rolling robot instead? See `README-ball.md`.)
+
 How it works: you hold the belly button and talk. The board records your question and sends it to
 `qourlite.xyz/api/snowman`. The site turns the speech into text, writes Flurry's answer, and shows it on
 the projector page (`qourlite.xyz/snowman/`), which speaks it through the room speakers. While it talks,
