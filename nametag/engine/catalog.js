@@ -175,7 +175,7 @@ export const THEMES = [
   T('arcade', 'Arcade', 'fun', 'black purple black sunflower', { shape: 'stamp', surface: 'halftone', letters: 'block', font: 'pixel', icon: 'gamepad' }),
   T('comic', 'Comic Pop', 'fun', 'black yellow red black', { shape: 'bubble', surface: 'halftone', ink: true, letters: 'flat', font: 'bangers', icon: 'bolt' }),
   T('donut', 'Donut Shop', 'fun', 'brown pink brown white', { shape: 'pill', surface: 'confetti', font: 'titan', icon: 'donut' }),
-  T('reef', 'Shark Week', 'fun', 'navy turquoise navy white', { shape: 'bowed', surface: 'waves', font: 'luckiest', icon: 'shark' }),
+  T('reef', 'Shark Bite', 'fun', 'navy turquoise navy white', { shape: 'bowed', surface: 'waves', font: 'luckiest', icon: 'shark' }),
   T('dino', 'Dino Crew', 'fun', 'forest grass forest white', { surface: 'leaf', font: 'titan', icon: 'dino' }),
   T('roadtrip', 'Road Trip', 'fun', 'chocolate tan pumpkin chocolate', { shape: 'bowed', surface: 'rays', ink: true, letters: 'flat', font: 'righteous', icon: 'guitar' }),
   T('unicorn', 'Unicorn Mode', 'fun', 'white lilac magenta white', { shape: 'stamp', surface: 'stars', font: 'shrikhand', icon: 'unicorn', upper: false }),
